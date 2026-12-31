@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>चाय एक्सप्रेस</title>
+<meta name="claude:search" content="चाय एक्सप्रेस is a three-lane 3D endless runner game played in the browser. A tea seller runs through a busy bazaar, switching lanes, jumping and sliding past obstacles while collecting cups. Kite rides, a thieving monkey, cricket balls and nine selectable Indian cities. Swipe or use arrow keys.">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#2b1b2e;font-family:system-ui,"Noto Sans Devanagari",sans-serif;color:#fff}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:12px;right:12px;display:flex;justify-content:space-between;font-weight:700;font-size:18px;text-shadow:0 2px 4px #000;pointer-events:none}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;overflow:auto;text-align:center;background:#1a0f1ecc;padding:20px}
+h1{margin:0 0 8px;font-size:40px;color:#ffc34d}p{margin:6px;line-height:1.6}
+button{margin-top:16px;font:700 20px system-ui,sans-serif;padding:12px 34px;border:0;border-radius:40px;background:#ffb020;color:#2b1b2e;cursor:pointer}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><span id="s">स्कोर 0</span><span id="k">☕ 0</span><span id="b">बेस्ट 0</span></div>
+<div id="n" style="position:fixed;top:46px;width:100%;text-align:center;font-weight:700;font-size:22px;text-shadow:0 2px 6px #000;pointer-events:none"></div>
+<button id="pz" aria-label="रोको" style="position:fixed;right:10px;top:44px;z-index:1;margin:0;padding:6px 14px;font-size:18px;display:none">⏸</button>
+<div id="pad" style="position:fixed;left:10px;right:10px;bottom:14px;display:none;justify-content:space-between;pointer-events:none">
+  <div><button data-a="l" aria-label="बाएँ">◀</button> <button data-a="r" aria-label="दाएँ">▶</button></div>
+  <div><button data-a="d" aria-label="फिसलो">▼</button> <button data-a="u" aria-label="कूदो">▲</button></div>
+</div>
+<style>#pad button{pointer-events:auto;margin:0;width:62px;height:62px;padding:0;border-radius:50%;background:#fff3d6cc;touch-action:none;user-select:none;-webkit-user-select:none}
+#menu button,#panel button{margin-top:8px;min-width:190px;padding:9px 24px;font-size:18px;flex:none}#panel{position:fixed;inset:0;z-index:3;display:none;flex-direction:column;align-items:center;justify-content:safe center;overflow:auto;text-align:center;background:#1a0f1ef5;padding:20px;overflow:auto}</style>
+<div id="panel"><h1 id="ph" style="font-size:30px"></h1><div id="pb" style="display:flex;flex-direction:column;align-items:center"></div><button id="back">← वापस</button></div>
+<div id="story" style="display:none;position:fixed;left:12px;right:12px;bottom:60px;margin:auto;max-width:460px;background:#1a0f1ee6;border:2px solid #ffc34d;border-radius:18px;padding:16px;text-align:center">
+  <p id="line" style="font-size:19px;min-height:62px"></p>
+  <button id="skip" style="font-size:15px;padding:9px 18px;background:#fff3d6;margin:6px">छोड़ो</button>
+  <button id="next" style="font-size:17px;padding:10px 26px;margin:6px">आगे ▶</button>
+</div>
+<div id="menu">
+  <div><h1 id="t">चाय एक्सप्रेस ☕</h1><p id="m"></p></div>
+  <div><button id="go">खेलो</button><br><button id="bMenu">☰ मेन्यू</button> <button id="home" style="display:none">🏠 मुख्य मेन्यू</button></div>
+</div>
+<div id="drawer"><div id="card"><h2 id="dh">मेन्यू</h2><div id="grid"><button id="replay"></button><button id="bCity"></button><button id="bDay"></button><button id="bShop"></button><button id="bCtl"></button><button id="bSet"></button><button id="lang"></button><button id="bCred"></button></div><button id="dx">✕ बंद करो</button></div></div>
+<style>
+#menu{justify-content:space-between;overflow:auto;background:linear-gradient(#1a0f1ee6,#1a0f1e22 38%,#1a0f1e11 62%,#1a0f1ee6);padding:64px 20px calc(28px + env(safe-area-inset-bottom,0px));box-sizing:border-box}
+#menu #go{min-width:230px;font-size:26px;padding:15px 30px;box-shadow:0 6px 0 #a8650a}
+#menu #go:active{transform:translateY(4px);box-shadow:0 2px 0 #a8650a}
+#menu #bMenu,#menu #home{min-width:0;margin-top:18px;background:#fff3d6;font-size:17px;padding:10px 22px}
+#drawer{position:fixed;inset:0;z-index:2;display:none;overflow:auto;background:#1a0f1ea6;padding:16px;box-sizing:border-box}
+#card{margin:auto;width:100%;max-width:360px;background:#3a2236;border:3px solid #ffc34d;border-radius:24px;padding:16px;box-sizing:border-box;text-align:center}
+#drawer{flex-direction:column}
+h2{margin:0 0 12px;color:#ffc34d}
+#grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+#grid button{margin:0;padding:12px 2px;border-radius:16px;background:#fff3d6;font-size:14px;white-space:pre-line;line-height:1.7;box-shadow:0 4px 0 #b9955a}
+#grid button::first-line{font-size:28px}
+#dx{margin-top:16px;font-size:16px;padding:9px 24px}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const cv=document.getElementById('c'),$=id=>document.getElementById(id);
+let best=0,state='menu',lane,x,y,vy,slide,dist,cups,speed,items,gap,last=0,hurt=0,samosa=0,magnet=0,nextBar=500,rows=0,free=0,barNote=0,won=0,dhol=0,cheer=0,goal=3,bonus=0,city=0,note=0,fly=0,glide=0,bandar=0,warn=0,warnText=['',''],nextEv=100,ev=0;
+try{best=+localStorage.getItem('chaiBest')||0}catch(e){}
+const LEVELS={easy:{n:['आसान','Easy'],s:10,k:1/90,max:28,two:.5},normal:{n:['सामान्य','Normal'],s:12,k:1/60,max:40,two:.75},hard:{n:['कठिन','Hard'],s:18,k:1/40,max:46,two:.85}};
+const opt={fest:true,wallet:0,owned:['classic'],skin:'classic',lang:'hi',level:'normal',sound:true,pad:true,shadow:true};
+try{Object.assign(opt,JSON.parse(localStorage.getItem('chaiOpt'))||{})}catch(e){}
+if(!LEVELS[opt.level])opt.level='normal';
+const T=(hi,en)=>opt.lang==='en'?en:hi;
+function level(){return LEVELS[opt.level]}
+function reset(){lane=0;x=0;y=0;vy=0;slide=0;dist=0;cups=0;speed=level().s;items=[];gap=20;hurt=0;samosa=0;magnet=0;nextBar=500;rows=0;barNote=0;won=0;dhol=0;goal=3;bonus=0;city=opt.pick>=0?opt.pick:0;note=0;fly=0;glide=0;bandar=0;warn=0;nextEv=100;ev=0}
+reset();
+function spawn(){
+  const lanes=[-1,0,1].sort(()=>Math.random()-.5);
+  const n=Math.random()<Math.min(level().two,.2+dist/1500)?2:1;
+  // हर कतार में कम से कम एक लेन खाली रहती है
+  if(n===1&&dist>120&&Math.random()<.45)items.push({lane:lanes[0],z:70*1.35,type:'auto',v:.35});
+  else{const types=['cart','low','high','cow','hole','car'];
+    for(let i=0;i<n;i++)items.push({lane:lanes[i],z:70,type:types[Math.random()*types.length|0]})}
+  const r=Math.random();
+  if(r<.06)items.push({lane:lanes[2],z:72,type:'magnet'});
+  else if(r<.4)items.push({lane:lanes[2],z:72,type:'samosa'});
+  else for(let i=0;i<4;i++)items.push({lane:lanes[2],z:70+i*2.2,type:'cup'});
+}
+// बारात: हर कतार में सिर्फ़ एक लेन खाली, और वो एक बार में एक ही लेन खिसकती है
+function baraat(){
+  free=Math.max(-1,Math.min(1,free+(Math.random()*3|0)-1));
+  const blocked=[-1,0,1].filter(l=>l!==free);
+  blocked.forEach((l,i)=>items.push({lane:l,z:70,type:rows===3&&i===0?'horse':'band'}));
+  for(let i=0;i<3;i++)items.push({lane:free,z:70+i*2.2,type:'cup'});
+  if(--rows===0)items.push({lane:9,z:82,type:'end'});
+}
+// रोज़ के मिशन: हर नई तारीख़ पर प्रगति शून्य से
+const DAILY=[{id:'k',n:['50 कुल्हड़ जमा करो','Collect 50 kulhads'],goal:50,prize:40},
+  {id:'s',n:['8 समोसे पकड़ो','Grab 8 samosas'],goal:8,prize:50},
+  {id:'d',n:['कुल 1500 मीटर भागो','Run 1500 m in total'],goal:1500,prize:60},
+  {id:'b',n:['1 बारात पार करो','Get past 1 wedding procession'],goal:1,prize:80}];
+let toast=0,toastText=['',''];
+function today(){const d=new Date().toDateString();if(!opt.daily||opt.daily.date!==d)opt.daily={date:d,p:{}};return opt.daily.p}
+function track(id,n){const p=today(),m=DAILY.find(q=>q.id===id),before=p[id]||0;if(before>=m.goal)return;p[id]=before+n;
+  if(p[id]>=m.goal){opt.wallet+=m.prize;save();toast=3;toastText=['🎯 मिशन पूरा! +'+m.prize+' ☕','🎯 Mission done! +'+m.prize+' ☕'];beep(700,.12);beep(1050,.25,.12)}}
+function missions(){const p=today();panel(T('🎯 आज के मिशन','🎯 Daily missions'));
+  for(const m of DAILY){const v=Math.min(m.goal,Math.floor(p[m.id]||0));add('p',(v>=m.goal?'✅ ':'⬜ ')+T(...m.n)+' · '+v+'/'+m.goal+' · +'+m.prize+' ☕')}
+  add('p',T('नए मिशन हर दिन आधी रात के बाद शुरू होते हैं','Progress resets every day after midnight'))}
+// पतंग, बंदर और गली क्रिकेट: बारी-बारी से आते हैं
+function special(){
+  const k=['kite','monkey','ball','ballhi'][ev++%4],l=k.startsWith('ball')?lane:(Math.random()*3|0)-1;
+  items.push({lane:l,z:70,type:k,v:k==='kite'?0:.15});warn=2.5;
+  warnText={kite:['🪁 पतंग पकड़ो!','🪁 Catch the kite!'],monkey:['🐒 बंदर आ रहा है! लेन बदलो','🐒 Monkey! Change lane'],ball:['🏏 नीची गेंद! कूदो','🏏 Low ball! Jump'],ballhi:['🏏 ऊँची गेंद! फिसलो','🏏 High ball! Slide']}[k]}
+function update(dt){
+  const L=level();speed=Math.min(L.max,L.s+dist*L.k);const move=speed*dt;dist+=move;track('d',move);toast=Math.max(0,toast-dt);
+  hurt=Math.max(0,hurt-dt);magnet=Math.max(0,magnet-dt);cheer=Math.max(0,cheer-dt);note=Math.max(0,note-dt);
+  fly=Math.max(0,fly-dt);glide=Math.max(0,glide-dt);bandar=Math.max(0,bandar-dt);warn=Math.max(0,warn-dt);
+  const nc=opt.pick>=0?opt.pick:Math.floor(dist/400)%CITY.length;if(nc!==city){city=nc;note=2.5}
+  if(dist>=nextBar&&!glide){nextBar+=1000;rows=7;free=0;barNote=3;gap=Math.max(gap,speed)}
+  barNote=Math.max(0,barNote-dt);won=Math.max(0,won-dt);
+  gap-=move;if(gap<=0){
+    if(rows>0){baraat();gap=rows?Math.max(15,speed*.8):speed+14}
+    else{if(fly>1.2){const l=(Math.random()*3|0)-1;for(let i=0;i<4;i++)items.push({lane:l,z:70+i*2.2,type:'cup'})}
+      else if(dist>=nextEv&&!glide){special();nextEv=dist+150}else spawn();gap=Math.max(13,speed*.5)+Math.random()*4}}
+  dhol-=dt;if(dhol<=0&&items.some(o=>(o.type==='band'||o.type==='horse')&&o.z<55)){dhol=.28;beep(95,.16);beep(190,.07,.14,'triangle')}
+  for(const o of items)if(o.type==='end'&&o.z<=0){o.got=true;bonus+=200;won=2.5;track('b',1);beep(660,.15);beep(990,.25,.15)}
+  x+=(lane-x)*Math.min(1,dt*14);
+  if(fly>0){y+=(2-y)*Math.min(1,dt*6);vy=0}
+  else if(y>0||vy>0){vy-=22*dt;y+=vy*dt;if(y<=0){y=0;vy=0}}
+  slide=Math.max(0,slide-dt);
+  for(const o of items){
+    const before=o.z;o.z-=move*(1+(o.v||0));
+    if(o.type==='monkey'){if(o.to===undefined&&o.z<34){o.to=lane;beep(600,.08,0,'square');beep(800,.08,.1,'square')}if(o.to!==undefined)o.lane+=(o.to-o.lane)*Math.min(1,dt*7)}
+    const pick=o.type==='kite'||o.type==='cup'||o.type==='samosa'||o.type==='magnet';
+    if(magnet>0&&pick&&o.z<14)o.lane+=(x-o.lane)*Math.min(1,dt*10);
+    if(before>-(o.type==='car'||o.type==='auto'?2:.6)&&o.z<=.6&&Math.abs(o.lane-x)<.55&&!o.got){
+      if(pick){o.got=true;
+        if(o.type==='cup'){cups++;track('k',1)}
+        else if(o.type==='magnet')magnet=7;
+        else if(o.type==='kite'){fly=6;glide=7.4;slide=0;beep(520,.15);beep(780,.2,.12)}
+        else{bonus+=30;beep(990,.1);track('s',1);if(++samosa>=goal){bonus+=100;samosa=0;goal+=2;note=0;cheer=2}}}
+      else if(glide>0){}
+      else if(o.type==='monkey'){o.got=true;cups=Math.max(0,cups-5);bandar=2;beep(300,.2,0,'square')}
+      else if(!(o.type==='ball'&&y>.45)&&!(o.type==='ballhi'&&slide>0&&y<.3)&&!(o.type==='low'&&y>.7)&&!(o.type==='high'&&slide>0&&y<.3)&&!(o.type==='hole'&&y>.25)){
+        if(hurt>0)return over();
+        o.got=true;hurt=12;
+      }
+    }
+  }
+  items=items.filter(o=>o.z>-4&&!o.got);
+  hud();
+}
+const score=()=>Math.floor(dist)+cups*10+bonus;
+function hud(){$('s').textContent=T('स्कोर ','Score ')+score();$('k').textContent='☕ '+cups+'  🥟 '+samosa+'/'+goal;$('b').textContent=T('बेस्ट ','Best ')+Math.max(best,score());
+  $('n').textContent=toast>0?T(...toastText):bandar>0?T('बंदर 5 कुल्हड़ ले गया! 🐒','Monkey stole 5 kulhads! 🐒'):warn>0?T(...warnText):fly>0?T('🪁 उड़ान ','🪁 Flying ')+Math.ceil(fly):barNote>0?T('बारात आ गई! खाली लेन पकड़ो 🎺','Wedding procession! Find the gap 🎺'):won>0?T('बारात पार! +200 🎉','Procession cleared! +200 🎉'):cheer>0?T('मिशन पूरा! +100 🎉','Mission done! +100 🎉'):magnet>0?T('🧲 चुंबक ','🧲 Magnet ')+Math.ceil(magnet):note>0?T(...CITY[city].name):hurt>10?T('अंकल पास आ गए! 🩴','Uncle is close! 🩴'):''}
+function menu(v){view=v;drawMenu();$('menu').style.display='flex';$('home').style.display=state==='menu'?'none':'';$('replay').style.display=state==='pause'?'none':'';ui()}
+function ui(){const p=state==='play';$('pz').style.display=p?'':'none';$('pad').style.display=p&&opt.pad?'flex':'none'}
+function save(){try{localStorage.setItem('chaiOpt',JSON.stringify(opt))}catch(e){}}
+function panel(title){$('ph').textContent=title;$('pb').innerHTML='';$('panel').style.display='flex'}
+function add(tag,text,click){const e=document.createElement(tag);e.textContent=text;if(click)e.onclick=click;$('pb').appendChild(e);return e}
+function controls(){panel(T('🎮 कंट्रोल','🎮 Controls'));
+  T(['लेन बदलो: ← → या A D या स्वाइप','कूदो: ↑ या W या Space या ऊपर स्वाइप','फिसलो: ↓ या S या नीचे स्वाइप','रोको: P, Esc या ⏸ बटन','स्क्रीन वाले ◀ ▶ ▼ ▲ बटन भी चलते हैं','समोसे का मिशन पूरा करो: +100 · चुंबक सब खींचता है','पहली टक्कर पर अंकल पास, दूसरी पर पकड़े गए','बारात आए तो खाली लेन से निकलो: +200','पतंग पकड़ो और 6 सेकंड उड़ो','बंदर 5 कुल्हड़ छीनता है: लेन बदलो','नीची गेंद कूदकर, ऊँची गेंद फिसलकर टालो'],
+    ['Change lane: ← →, A D or swipe','Jump: ↑, W, Space or swipe up','Slide: ↓, S or swipe down','Pause: P, Esc or the ⏸ button','The on-screen ◀ ▶ ▼ ▲ buttons work too','Finish the samosa mission: +100 · Magnet pulls everything','First crash brings Uncle close, the second one gets you caught','When the wedding procession comes, weave through the gap: +200','Grab a kite to fly for 6 seconds','The monkey steals 5 kulhads: change lane','Jump the low ball, slide under the high one']).forEach(t=>add('p',t))}
+function settings(){panel(T('⚙️ सेटिंग','⚙️ Settings'));
+  const row=(label,fn)=>{const b=add('button','',()=>{fn();save();b.textContent=label()});b.textContent=label()};
+  const on=v=>v?T('चालू','On'):T('बंद','Off');
+  add('button',T('भाषा: हिंदी','Language: English'),()=>{toggleLang();settings()});
+  row(()=>T('मुश्किल: ','Difficulty: ')+T(...level().n),()=>{const k=Object.keys(LEVELS);opt.level=k[(k.indexOf(opt.level)+1)%3]});
+  row(()=>T('आवाज़: ','Sound: ')+on(opt.sound),()=>opt.sound=!opt.sound);
+  row(()=>T('स्क्रीन बटन: ','Screen buttons: ')+on(opt.pad),()=>opt.pad=!opt.pad);
+  row(()=>T('परछाइयाँ: ','Shadows: ')+on(opt.shadow),()=>{opt.shadow=!opt.shadow;sun.castShadow=opt.shadow});
+  row(()=>T('नए साल का माहौल: ','New Year theme: ')+on(opt.fest),()=>{opt.fest=!opt.fest;setCity(city)});
+  add('button',T('बेस्ट स्कोर मिटाओ','Reset best score'),function(){best=0;try{localStorage.removeItem('chaiBest')}catch(e){}hud();this.textContent=T('मिट गया ✓','Cleared ✓')})}
+function toggleLang(){opt.lang=opt.lang==='en'?'hi':'en';save();applyLang()}
+function applyLang(){
+  document.documentElement.lang=opt.lang;document.title=T('चाय एक्सप्रेस','Chai Express');
+  const set=(id,hi,en)=>$(id).textContent=T(hi,en);
+  set('back','← वापस','← Back');set('skip','छोड़ो','Skip');set('replay','📖 कहानी','📖 Story');set('bCtl','🎮 कंट्रोल','🎮 Controls');set('bSet','⚙️ सेटिंग','⚙️ Settings');set('bCred','⭐ क्रेडिट','⭐ Credits');set('bShop','🛍️ दुकान','🛍️ Shop');set('bCity','🗺️ शहर चुनो','🗺️ Cities');set('bDay','🎯 मिशन','🎯 Missions');set('home','🏠 मुख्य मेन्यू','🏠 Main menu');set('lang','🌐 English','🌐 हिंदी');
+  const label=(q,hi,en)=>document.querySelector(q).setAttribute('aria-label',T(hi,en));
+  label('#pz','रोको','Pause');label('[data-a=l]','बाएँ','Left');label('[data-a=r]','दाएँ','Right');label('[data-a=u]','कूदो','Jump');label('[data-a=d]','फिसलो','Slide');
+  $('bMenu').textContent=T('☰ मेन्यू','☰ Menu');$('dh').textContent=T('मेन्यू','Menu');$('dx').textContent=T('✕ बंद करो','✕ Close');
+  document.querySelectorAll('#grid button').forEach(b=>b.textContent=b.textContent.replace(' ','\n'));
+  drawMenu();hud();if(state==='intro')show();if(typeof paintSigns==='function'){paintSigns();bannerMesh.material.map.dispose();bannerMesh.material.map=banner()}}
+let view=()=>[T('चाय एक्सप्रेस ☕','Chai Express ☕'),T('बाज़ार में भागो, कुल्हड़ और समोसे बटोरो, और अंकल के हाथ मत आना!','Run through the bazaar, grab kulhads and samosas, and don\'t let Uncle catch you!'),T('खेलो','Play')];
+const home=view;
+function drawMenu(){const[t,m,b]=view();$('t').textContent=t;$('m').textContent=m;$('go').textContent=b}
+$('bCtl').onclick=controls;$('bSet').onclick=settings;$('back').onclick=()=>{$('panel').style.display='none';ui()};
+$('lang').onclick=toggleLang;
+$('home').onclick=()=>{reset();state='menu';hud();menu(home)};
+document.querySelectorAll('#pad button').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();act(b.dataset.a)}));
+function over(){state='over';toast=0;hud();opt.wallet+=cups;save();const s=score(),rec=s>best;best=Math.max(best,s);try{localStorage.setItem('chaiBest',best)}catch(e){}
+  menu(()=>[T('अंकल ने पकड़ लिया! 🩴','Uncle caught you! 🩴'),T('स्कोर ','Score ')+s+T(' · कुल्हड़ ',' · Kulhads ')+cups+T(' (कुल ',' (total ')+opt.wallet+')'+(rec?T(' · नया रिकॉर्ड! 🎉',' · New record! 🎉'):''),T('फिर खेलो','Play again')])}
+let ac=null;
+function beep(f,len,at=0,type='sine'){if(!opt.sound||!ac)return;try{const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime+at;o.type=type;o.frequency.value=f;v.gain.setValueAtTime(.12,t);v.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(v);v.connect(ac.destination);o.start(t);o.stop(t+len)}catch(e){}}
+$('pz').onclick=()=>{$('pz').blur();pause()};
+function sound(){try{ac=ac||new AudioContext();ac.resume()}catch(e){}}
+function start(){sound();$('drawer').style.display='none';
+  if(state!=='pause')reset();state='play';$('menu').style.display='none';document.activeElement.blur();ui()}
+function pause(){if(state==='play'){state='pause';save();menu(()=>[T('रुका हुआ ⏸','Paused ⏸'),T('चाय ठंडी हो रही है...','The chai is getting cold...'),T('जारी रखो','Resume')])}}
+const STORY_HI=[
+  'शाम के 4 बजे। दिल्ली का पुराना बाज़ार। राजू की चाय पूरे मोहल्ले में मशहूर है। ☕',
+  'शर्मा अंकल रोज़ ठीक 4 बजे चाय पीते हैं। एक मिनट भी इधर-उधर नहीं!',
+  'पर आज राजू क्रिकेट मैच देखने में अटक गया... और घड़ी में बज गए 5! 🏏',
+  'अंकल: "राजूऊऊ! मेरी चाय कहाँ है?!" और उन्होंने चप्पल उतार ली। 🩴',
+  'भागो राजू! गिरे हुए कुल्हड़ बटोरो, रुकावटों से बचो, और अंकल के हाथ मत आना!'];
+const STORY_EN=['4 PM in an old Delhi bazaar. Raju\'s chai is famous across the whole neighbourhood. ☕',
+  'Sharma Uncle drinks his chai at exactly 4 every day. Not a minute early or late!',
+  'But today Raju got stuck watching a cricket match... and the clock struck 5! 🏏',
+  'Uncle: "Rajuuuu! Where is my chai?!" And off came his chappal. 🩴',
+  'Run, Raju! Grab the fallen kulhads, dodge the obstacles, and don\'t get caught!'];
+let page=0,seenStory=false;
+function intro(){reset();state='intro';page=0;seenStory=true;ui();$('menu').style.display='none';$('story').style.display='block';show()}
+function show(){const S=T(STORY_HI,STORY_EN);$('line').textContent=S[page];$('next').textContent=page===S.length-1?T('भागो! 🏃','Run! 🏃'):T('आगे ▶','Next ▶')}
+function endStory(){$('story').style.display='none';state='menu';start()}
+$('next').onclick=()=>{beep(660,.08);if(++page>=STORY_HI.length)endStory();else show()};
+$('skip').onclick=endStory;
+$('replay').onclick=()=>{drawer(false);sound();intro()};
+$('go').onclick=()=>{sound();if(seenStory)start();else intro()};
+document.addEventListener('visibilitychange',()=>document.hidden&&pause());
+function act(a){if(state!=='play'||(fly>0&&(a==='u'||a==='d')))return;
+  if(a==='l')lane=Math.max(-1,lane-1);
+  if(a==='r')lane=Math.min(1,lane+1);
+  if(a==='u'&&y===0){vy=8.5;slide=0}
+  if(a==='d'){slide=.75;if(y>0)vy=-12}}
+addEventListener('keydown',e=>{const a={ArrowLeft:'l',ArrowRight:'r',ArrowUp:'u',ArrowDown:'d',' ':'u',a:'l',d:'r',w:'u',s:'d'}[e.key];
+  if(a){e.preventDefault();act(a)}
+  if(e.key==='p'||e.key==='Escape')pause();
+  if(e.key==='Enter'&&(state==='over'||state==='pause')&&e.target.tagName!=='BUTTON'){e.preventDefault();start()}});
+let t0=null;
+cv.addEventListener('pointerdown',e=>t0=[e.clientX,e.clientY]);
+addEventListener('pointermove',e=>{if(!t0)return;const dx=e.clientX-t0[0],dy=e.clientY-t0[1];
+  if(Math.max(Math.abs(dx),Math.abs(dy))<28)return;
+  act(Math.abs(dx)>Math.abs(dy)?(dx>0?'r':'l'):(dy>0?'d':'u'));t0=null});
+addEventListener('pointerup',()=>t0=null);
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio||1,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(62,1,.1,160);
+scene.background=new THREE.Color('#ff9a62');scene.fog=new THREE.Fog('#ff9a62',35,85);
+const hemi=new THREE.HemisphereLight('#fff1d6','#5a3a55',.85);scene.add(hemi);
+const CITY=[
+  {name:['दिल्ली का बाज़ार','Delhi Bazaar'],sky:'#ff9a62',road:'#5b5560',ground:'#7a4a3a',light:.85,shops:['#e4572e','#17bebb','#f2a541','#b5446e','#5fad56']},
+  {name:['गुलाबी जयपुर 🏰','Pink Jaipur 🏰'],sky:'#ffc9b0',road:'#8a6a60',ground:'#b9775a',light:.9,shops:['#e58a8a','#d96c75','#f0a39a','#c95f6d','#eeb0a0']},
+  {name:['बारिश वाली मुंबई 🌧️','Rainy Mumbai 🌧️'],sky:'#54657f',road:'#343c48',ground:'#3f4a52',light:.65,shops:['#4d7c8a','#6b7fa3','#8a9a5b','#a3685f','#7d6b91']},
+  {name:['बनारस के घाट 🪔','Banaras Ghats 🪔'],sky:'#ffb36b',road:'#8d8072',ground:'#a88a66',light:.85,shops:['#d98b3a','#c65d3b','#e0b15a','#a8503f','#d9a066']},
+  {name:['कोलकाता 🌉','Kolkata 🌉'],sky:'#f4c46a',road:'#4c4a50',ground:'#6f6a55',light:.85,shops:['#d9a521','#2f6f62','#b23a2f','#e0c068','#3f5f8a']},
+  {name:['आगरा 🕌','Agra 🕌'],sky:'#9fd4f5',road:'#7d7470',ground:'#6f9a52',light:.95,shops:['#c4735a','#e0b894','#a9584a','#d99a7a','#b8876a']},
+  {name:['अमृतसर ✨','Amritsar ✨'],sky:'#ffd59a',road:'#8c8478',ground:'#cfc4ae',light:.9,shops:['#f1ead8','#e0a13c','#2d5f9a','#f5d9a0','#c9573a']},
+  {name:['हैदराबाद 🏛️','Hyderabad 🏛️'],sky:'#c9a7e8',road:'#57505e',ground:'#8d6f5a',light:.85,shops:['#d8b98a','#7a4f8f','#2f8f83','#c97b4a','#e8d3a8']},
+  {name:['गोवा 🌴','Goa 🌴'],sky:'#6fd0e8',road:'#6b6660',ground:'#e8d09a',light:1,shops:['#f6c445','#3bb3a9','#f27a5e','#5c9bd6','#f2eee0']}];
+const sun=new THREE.DirectionalLight('#ffd9a0',.8);sun.position.set(6,14,6);sun.castShadow=opt.shadow;
+Object.assign(sun.shadow.camera,{left:-12,right:12,top:20,bottom:-20,far:50});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+function size(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<.8?72:58;cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+const mats={},M=c=>mats[c]||(mats[c]=new THREE.MeshLambertMaterial({color:c}));
+const geo={box:new THREE.BoxGeometry(1,1,1),ball:new THREE.SphereGeometry(.5,16,12),cyl:new THREE.CylinderGeometry(.5,.5,1,14),cup:new THREE.CylinderGeometry(.5,.34,1,14)};
+function mesh(parent,type,c,sx,sy,sz,px,py,pz){const m=new THREE.Mesh(geo[type],M(c));m.scale.set(sx,sy,sz);m.position.set(px,py,pz);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+const group=(p=scene)=>{const o=new THREE.Group();p.add(o);return o};
+const LW=2.2;
+const ground=mesh(scene,'box','#7a4a3a',60,.2,200,0,-.25,-80);ground.castShadow=false;
+const roadMesh=mesh(scene,'box','#5b5560',7.2,.2,200,0,-.1,-80);roadMesh.castShadow=false;
+const dashes=[],shops=[],cols=CITY[0].shops;
+for(let i=0;i<24;i++)for(const l of[-.5,.5])dashes.push({m:mesh(scene,'box','#e8d8b0',.1,.02,2.4,l*LW,.01,0),i});
+for(let i=0;i<15;i++)for(const side of[-1,1]){
+  const o=group(),floors=2+((i*7+side+3)%4),h=2.8+floors*1.9,c=cols[(i+(side>0?2:0))%5];
+  const wall=mesh(o,'box',c,3.6,h,5.7,0,h/2,0);
+  mesh(o,'box','#fff3d6',3.9,.22,5.8,0,h+.1,0);
+  if(i%3===0)mesh(o,'cyl','#5a6470',1.3,1.2,1.3,0,h+.8,0);
+  mesh(o,'box','#3a2430',.1,2.1,3.6,-side*1.81,1.05,0);
+  mesh(o,'box','#fff3d6',1.2,.14,4.6,-side*2.2,2.45,0).rotation.z=-side*.25;
+  for(let f=0;f<floors;f++){const wy=4.3+f*1.9;
+    mesh(o,'box','#fff3d6',.5,.12,5.2,-side*2,wy-.7,0);
+    for(const z of[-1.7,0,1.7]){mesh(o,'box','#fff3d6',.08,1.2,1,-side*1.82,wy,z);mesh(o,'box',(i+f+z>1)?'#ffe9a8':'#4a3550',.1,1,.8,-side*1.84,wy,z)}}
+  o.position.x=side*6.6;shops.push({o,i,wall,c:(i+(side>0?2:0))%5});
+}
+// दूर की ऊँची इमारतें
+const farLeft=[];
+for(let i=0;i<22;i++){const k=i%2?1:-1,h=10+(i*5)%13;const m=mesh(scene,'box',['#8a5a78','#a86a6a','#76608a'][i%3],5,h,5,k*(12+(i%3)*3),h/2,-12-Math.floor(i/2)*7);m.castShadow=false;if(k<0)farLeft.push(m)}
+function tube(p,c,top,bot,len,px,py,pz){const m=new THREE.Mesh(new THREE.CylinderGeometry(top,bot,len,16),M(c));m.position.set(px,py,pz);m.castShadow=true;p.add(m);return m}
+const ball=(p,c,d,px,py,pz,sx=1,sy=1,sz=1)=>mesh(p,'ball',c,d*sx,d*sy,d*sz,px,py,pz);
+const soft={},S=c=>soft[c]||(soft[c]=new THREE.MeshStandardMaterial({color:c,roughness:.75}));
+function human(o){
+  const root=group(),body=group(root),hips=[],knees=[],shoulders=[],elbows=[],w=o.w;
+  for(const k of[-1,1]){
+    const hip=group(root);hip.position.set(k*.13*w,.98,0);tube(hip,o.pant,.125*w,.09,.48,0,-.24,0);
+    const knee=group(hip);knee.position.y=-.48;ball(knee,o.pant,.18,0,0,0);tube(knee,o.pant,.09,.065,.44,0,-.22,0);
+    ball(knee,'#3b2a22',.17,0,-.45,-.05,1,.75,1.8);mesh(knee,'box','#d8d0c0',.17,.035,.31,0,-.505,-.05);hips.push(hip);knees.push(knee);
+    const sh=group(body);sh.position.set(k*.31*w,1.53,0);ball(sh,o.shirt,.2,0,0,0);tube(sh,o.shirt,.095,.07,.32,0,-.16,0);
+    const el=group(sh);el.position.y=-.32;ball(el,o.skin,.13,0,0,0);tube(el,o.skin,.062,.045,.3,0,-.15,0);ball(el,o.skin,.11,0,-.33,0,.85,1.15,.6);ball(el,o.skin,.05,-k*.04,-.31,-.035,.8,1.5,.8);
+    for(let f=0;f<3;f++)ball(el,o.skin,.04,(f-1)*.028,-.395,0,.8,1.7,.8);
+    shoulders.push(sh);elbows.push(el);
+  }
+  ball(body,o.pant,.36*w,0,1,0,1,.7,.75);
+  const torso=new THREE.Mesh(new THREE.LatheGeometry([[0,.98],[.19,1],[.185,1.12],[.215,1.28],[.27,1.45],[.255,1.57],[.15,1.65],[0,1.67]].map(q=>new THREE.Vector2(q[0]*w,q[1])),24),S(o.shirt));
+  torso.scale.z=.68;torso.castShadow=true;body.add(torso);
+  tube(body,'#3a2a20',.195*w,.195*w,.06,0,1.02,0).scale.z=.72;
+  for(const k of[-1,1])mesh(body,'box',o.shirt,.12,.05,.05,k*.065,1.66,-.1).rotation.z=-k*.5;
+  ball(body,o.shirt,.54*w,0,1.53,0,1,.5,.66);
+  if(o.belly)ball(body,o.shirt,.55,0,1.2,-.07,1,.95,.95);
+  tube(body,o.skin,.07,.08,.14,0,1.7,0);
+  const head=group(body);head.position.y=1.9;
+  ball(head,o.skin,.34,0,0,0,.92,1.08,.95);
+  ball(head,o.hair,.36,0,.05,.035,.96,.98,.95);
+  ball(head,o.skin,.27,0,-.035,-.075,1,1.1,.75);
+  for(const k of[-1,1]){ball(head,'#ffffff',.06,k*.065,.02,-.168,1.2,.8,.5);ball(head,'#1d120c',.032,k*.065,.02,-.186);
+    mesh(head,'box',o.hair,.085,.018,.02,k*.068,.072,-.178).rotation.z=k*o.brow;ball(head,o.skin,.09,k*.165,-.01,0,.5,1,.8)}
+  ball(head,o.skin,.07,0,-.035,-.19,.8,1.1,1);
+  ball(head,o.hair,.075,0,-.082,-.172,1.9,.45,.6);
+  mesh(head,'box','#7a342c',.075,.018,.02,0,-.122,-.165);
+  for(let i=0;i<7;i++){const a=(i-3)*.38;ball(head,o.hair,.09,Math.sin(a)*.14,.15,-Math.cos(a)*.1,1,.7,1)}
+  root.traverse(m=>{if(m.isMesh&&m.geometry!==torso.geometry&&m.material.color)m.material=S('#'+m.material.color.getHexString())});
+  return{root,body,head,hips,knees,shoulders,elbows};
+}
+const hero=human({w:1,shirt:'#f7f1e3',pant:'#2d3a6e',skin:'#a9704c',hair:'#1d120c',brow:0});
+const man=hero.root,body=hero.body,legs=hero.hips,arms=hero.shoulders;
+tube(body,'#e4572e',.14,.14,.07,0,1.66,0);mesh(body,'box','#e4572e',.14,.5,.05,.08,1.4,.2);
+tube(hero.head,'#ffb020',.165,.18,.09,0,.17,.01);
+tube(hero.elbows[1],'#c0c6cc',.11,.13,.24,0,-.49,0);
+tube(hero.elbows[1],'#c0c6cc',.02,.03,.18,0,-.46,-.16).rotation.x=-.9;
+man.scale.setScalar(.9);
+// दुकान: कपड़े और दीदी
+const parts=['#f7f1e3','#ffb020','#e4572e'].map(c=>{const a=[];man.traverse(m=>{if(m.isMesh&&'#'+m.material.color.getHexString()===c)a.push(m)});return a});
+const didi=group(body);
+for(let i=0;i<6;i++)ball(didi,'#1d120c',.13-i*.01,0,1.86-i*.11,.17+i*.015);
+ball(didi,'#ffd23f',.08,0,1.2,.27);mesh(didi,'box','#ffd23f',.56,.09,.03,0,1.5,-.2).rotation.z=.6;
+const LOOKS=[
+  {id:'classic',n:['क्लासिक राजू','Classic Raju'],price:0,c:['#f7f1e3','#ffb020','#e4572e']},
+  {id:'cricket',n:['क्रिकेट फ़ैन 🏏','Cricket Fan 🏏'],price:50,c:['#1e63c4','#1e63c4','#ff8a1f']},
+  {id:'holi',n:['होली कुर्ता 🎨','Holi Kurta 🎨'],price:120,c:['#e84a9a','#35b56a','#ffd23f']},
+  {id:'royal',n:['राजा साहब 👑','Royal 👑'],price:250,c:['#6b2f8f','#e8b923','#e8b923']},
+  {id:'didi',n:['चायवाली दीदी','Chai Didi'],price:400,c:['#d6336c','#8a1f4d','#ffd23f'],didi:true}];
+function wear(){const L=LOOKS.find(l=>l.id===opt.skin)||LOOKS[0];
+  parts.forEach((a,i)=>a.forEach(m=>m.material=S(L.c[i])));didi.visible=!!L.didi}
+wear();
+function shop(){panel(T('🛍️ दुकान','🛍️ Shop'));
+  add('p',T('तुम्हारे कुल्हड़: ','Your kulhads: ')+opt.wallet+' ☕');
+  for(const L of LOOKS){const has=opt.owned.includes(L.id),b=add('button',T(...L.n)+' · '+(opt.skin===L.id?T('पहना है ✓','Wearing ✓'):has?T('पहनो','Wear'):L.price+' ☕'),()=>{
+      if(!has){if(opt.wallet<L.price)return;opt.wallet-=L.price;opt.owned.push(L.id)}
+      opt.skin=L.id;save();wear();shop()});
+    b.style.marginTop='10px';b.style.background=opt.skin===L.id?'#ffb020':'#fff3d6';
+    if(!has&&opt.wallet<L.price){b.disabled=true;b.style.opacity=.5}}}
+$('bShop').onclick=shop;$('bCred').onclick=()=>{panel(T('⭐ क्रेडिट','⭐ Credits'));
+  [T('गेम डेवलपर','Game developer'),T('गोपाल कृष्णा','Gopal Krishna'),T('कैसे बना','How it was made'),T('3D ग्राफ़िक्स: Three.js लाइब्रेरी','3D graphics: Three.js library'),T('भाषाएँ: HTML, CSS और JavaScript','Built with HTML, CSS and JavaScript'),T('आवाज़ें: ब्राउज़र का Web Audio','Sounds: the browser’s Web Audio'),T('खेलने के लिए धन्यवाद! ☕','Thanks for playing! ☕')].forEach((t,i)=>{const e=add('p',t);if(i===1)e.style.cssText='font-size:30px;font-weight:700;color:#ffc34d';if(i===0||i===2)e.style.cssText='margin-top:18px;opacity:.7'})};const drawer=v=>$('drawer').style.display=v?'flex':'none';$('bMenu').onclick=()=>drawer(true);$('dx').onclick=()=>drawer(false);$('bDay').onclick=missions;
+// गाड़ी का आगे का हिस्सा -x की तरफ़ वाले प्रोफ़ाइल से बनता है (घूमने पर खिलाड़ी की ओर)
+const gloss={},P3=c=>gloss[c]||(gloss[c]=new THREE.MeshPhongMaterial({color:c,shininess:90,specular:'#777777'}));
+function shell(p,c,pts,width,bevel=.09){const sh=new THREE.Shape();sh.moveTo(pts[0][0],pts[0][1]);for(const q of pts.slice(1))q.length===4?sh.quadraticCurveTo(...q):sh.lineTo(...q);
+  const g=new THREE.ExtrudeGeometry(sh,{depth:width-bevel*2,bevelEnabled:true,bevelThickness:bevel,bevelSize:bevel,bevelSegments:3,curveSegments:10});g.translate(0,0,-(width-bevel*2)/2);
+  const m=new THREE.Mesh(g,P3(c));m.rotation.y=Math.PI/2;m.castShadow=true;p.add(m);return m}
+function wheel(p,x,z,r){for(const[rad,w,c]of[[r,.24,'#141416'],[r*.6,.26,'#c9ced6'],[r*.18,.28,'#4a4f57']])mesh(p,'cyl',c,rad*2,w,rad*2,x,r,z).rotation.z=Math.PI/2}
+function car(o){const g=group(o);g.position.z=-.9;
+  shell(g,'#f2b21b',[[-1.5,.35],[-1.52,.7,-1.4,.85],[-.75,.98],[1.15,1],[1.5,.95,1.5,.7],[1.45,.35]],1.6);
+  shell(g,'#20242c',[[-.8,.95],[-.35,1.55],[.75,1.55],[1.15,.98]],1.42);
+  shell(g,'#f2b21b',[[-.42,1.52],[-.3,1.68,0,1.68],[.6,1.68],[.8,1.66,.82,1.52]],1.46,.06);
+  for(const x of[-.72,.72]){mesh(g,'box','#f2b21b',.06,.6,.1,x,1.25,-.15);mesh(g,'box','#111111',.22,.14,.16,x*1.2,1.12,.75);mesh(g,'ball','#fff6c2',.3,.22,.12,x*.75,.7,1.57);mesh(g,'box','#d42a2a',.3,.14,.06,x*.75,.75,-1.57)
+    for(const z of[-.95,.95])wheel(g,x*1.08,z,.36)}
+  mesh(g,'box','#22252b',.7,.22,.08,0,.62,1.57);mesh(g,'box','#d9dde3',1.55,.14,.14,0,.42,1.55);mesh(g,'box','#ffffff',.5,.13,.04,0,.43,1.64);
+  mesh(g,'box','#ffffff',.6,.22,.3,0,1.84,-.1)}
+function rickshaw(o){const g=group(o);g.position.z=-.3;
+  shell(g,'#1f7a4d',[[-1,.4],[-1.05,.95,-.8,1.1],[-.5,1.1],[-.45,.75],[.2,.75],[.25,1.1],[1,1.15],[1.05,.4]],1.5);
+  shell(g,'#ffd23f',[[-.75,1.9],[-.6,2.25,0,2.25],[.9,2.2,1.05,1.85],[.9,1.85],[0,2]],1.55,.07);
+  shell(g,'#1b2026',[[.75,1.15],[.75,1.9],[1,1.85],[1,1.15]],1.46,.04);
+  for(const x of[-.68,.68]){mesh(g,'box','#22262c',.07,.95,.07,x,1.55,.66).rotation.x=-.18;mesh(g,'box','#22262c',.07,.9,.07,x,1.5,-.2);mesh(g,'ball','#fff6c2',.18,.18,.12,x*.55,.85,1.07);mesh(g,'box','#d42a2a',.14,.14,.05,x*.9,.7,-1.12);wheel(g,x*1.12,-.6,.33)}
+  mesh(g,'box','#9fd3ff',1.3,.75,.03,0,1.5,.68).rotation.x=-.18;mesh(g,'box','#2b2b2b',.9,.06,.06,0,1.18,.55);
+  mesh(g,'ball','#b97c55',.3,.3,.3,0,1.6,.25);mesh(g,'box','#d9d2c4',.45,.45,.25,0,1.27,.22);
+  wheel(g,0,.82,.3)}
+function dancer(o,x,z,c,drum){mesh(o,'box','#f4f0e6',.18,.7,.2,x-.12,.35,z);mesh(o,'box','#f4f0e6',.18,.7,.2,x+.12,.35,z);
+  mesh(o,'cup',c,.62,.8,.5,x,1.08,z).rotation.z=Math.PI;mesh(o,'ball','#b97c55',.36,.36,.36,x,1.7,z);mesh(o,'ball','#e4572e',.42,.24,.42,x,1.88,z);
+  if(drum){mesh(o,'cyl','#a5482a',.55,.6,.55,x,1,z+.35).rotation.z=Math.PI/2;for(const k of[-1,1]){mesh(o,'cyl','#fff3d6',.57,.05,.57,x+k*.31,1,z+.35).rotation.z=Math.PI/2;mesh(o,'box',c,.13,.6,.13,x+k*.38,1.25,z+.15).rotation.x=-.9}}
+  else for(const k of[-1,1])mesh(o,'box',c,.13,.7,.13,x+k*.38,1.6,z).rotation.z=-k*.55}
+function diamond(p,c,d,x,y,z){const m=mesh(p,'box',c,d,d,.05,x,y,z);m.rotation.z=Math.PI/4;return m}
+function kiteShape(p,y){diamond(p,'#ff3d6e',.9,0,y,0);diamond(p,'#ffd23f',.45,0,y,.04);for(let i=1;i<5;i++)diamond(p,i%2?'#17bebb':'#ffffff',.14,Math.sin(i*2)*.12,y-.55-i*.22,0)}
+const myKite=group();kiteShape(myKite,0);mesh(myKite,'box','#ffffff',.02,1.3,.02,0,-.9,0);myKite.visible=false;
+function makeItem(type){
+  const o=group();
+  if(type==='kite'){kiteShape(o,1.6);return o}
+  if(type==='monkey'){const c='#8a5a35',f='#e0b08a';ball(o,c,.8,0,.6,0,1,1.1,.9);ball(o,c,.6,0,1.25,.1);ball(o,f,.4,0,1.2,.32,1,1,.6);
+    for(const k of[-1,1]){ball(o,f,.22,k*.33,1.4,.1);ball(o,'#111111',.08,k*.09,1.28,.47);mesh(o,'box',c,.14,.6,.14,k*.45,.75,.15).rotation.z=k*.7;mesh(o,'box',c,.17,.35,.2,k*.22,.17,0)}
+    for(let i=0;i<6;i++)ball(o,c,.13,.1+i*.09,.45+i*i*.035,-.4);return o}
+  if(type==='ball'||type==='ballhi'){const h=type==='ball'?.45:2;ball(o,'#c4161c',.6,0,h,0);mesh(o,'box','#ffffff',.62,.05,.1,0,h,.27);for(let i=1;i<4;i++)ball(o,'#ffd9a0',.3-i*.06,0,h,-i*.45);return o}
+  if(type==='end')return o;
+  if(type==='band'){dancer(o,-.45,.15,'#d6336c',false);dancer(o,.45,-.15,'#1e63c4',true);return o}
+  if(type==='horse'){for(const x of[-.3,.3])for(const z of[-.55,.55])mesh(o,'box','#eee8dc',.16,.85,.18,x,.42,z);
+    mesh(o,'ball','#f7f3ea',.95,.85,1.7,0,1.1,0);mesh(o,'box','#f7f3ea',.3,.85,.35,0,1.55,.7).rotation.x=.5;mesh(o,'ball','#f7f3ea',.38,.4,.65,0,1.95,1);
+    for(const x of[-.11,.11]){mesh(o,'box','#d9d0c0',.08,.24,.08,x,2.22,.85);mesh(o,'ball','#222222',.08,.08,.08,x*1.5,2.02,1.2)}
+    mesh(o,'box','#c2273d',1,.12,.9,0,1.52,-.1);mesh(o,'cup','#f3d9a0',.65,.85,.5,0,2,-.15).rotation.z=Math.PI;mesh(o,'ball','#b97c55',.38,.38,.38,0,2.6,-.15);mesh(o,'ball','#c2273d',.45,.3,.45,0,2.8,-.15);mesh(o,'ball','#ffd23f',.12,.16,.12,0,2.98,-.02);
+    for(let i=0;i<7;i++)mesh(o,'ball',i%2?'#ffb020':'#ff6a3d',.14,.14,.14,(i-3)*.09,2.32-Math.sin(i/6*Math.PI)*.25,.07);return o}
+  if(type==='cup'){mesh(o,'cup','#d9824b',.45,.5,.45,0,1,0);mesh(o,'cyl','#f3b27a',.52,.07,.52,0,1.27,0)}
+  else if(type==='cart'){mesh(o,'box','#8a5a2b',1.7,1,1.4,0,.85,0);for(let i=0;i<9;i++)mesh(o,'ball',i%2?'#ff5a4e':'#ffd23f',.45,.45,.45,(i%3-1)*.5,1.5,(Math.floor(i/3)-1)*.4);
+    for(const x of[-.85,.85])mesh(o,'cyl','#222222',.7,.18,.7,x,.35,0).rotation.z=Math.PI/2}
+  else if(type==='low'){for(let i=0;i<5;i++)mesh(o,'box',i%2?'#e4572e':'#ffffff',.36,.35,.3,(i-2)*.36,.55,0);for(const x of[-.75,.75])mesh(o,'box','#444444',.12,.4,.4,x,.2,0)}
+  else if(type==='samosa'){mesh(o,'cup','#d99a3d',.01,.01,.01,0,1,0);const m=new THREE.Mesh(new THREE.ConeGeometry(.42,.6,3),M('#d99a3d'));m.position.y=1;m.castShadow=true;o.add(m)}
+  else if(type==='magnet'){const m=new THREE.Mesh(new THREE.TorusGeometry(.32,.12,10,20,Math.PI),M('#e02f2f'));m.position.y=1.15;o.add(m);for(const x of[-.32,.32]){mesh(o,'box','#e02f2f',.24,.3,.24,x,1,0);mesh(o,'box','#e8edf2',.24,.16,.24,x,.77,0)}}
+  else if(type==='auto')rickshaw(o);
+  else if(type==='car')car(o);
+  else if(type==='cow'){mesh(o,'ball','#f1ebe0',1.8,1,1.1,0,.75,0);mesh(o,'ball','#6b4a36',.6,.5,.2,-.35,.95,.5);mesh(o,'ball','#f1ebe0',.6,.65,.6,.75,1.25,.25);mesh(o,'ball','#e6a8a0',.35,.25,.2,.75,1.1,.55);
+    for(const k of[-1,1]){mesh(o,'box','#cdbb96',.09,.3,.09,.75+k*.2,1.65,.25).rotation.z=-k*.5;mesh(o,'ball','#222222',.09,.09,.09,.75+k*.13,1.35,.53)}}
+  else if(type==='hole'){mesh(o,'cyl','#0b0a0c',1.7,.04,1.7,0,.03,0);mesh(o,'cyl','#6b6570',.9,.08,.9,1,.06,-.5).scale.set(.5,.08,.9)}
+  else{for(const x of[-.98,.98])mesh(o,'box','#6b4a2f',.14,2.9,.14,x,1.45,0);mesh(o,'box','#b5446e',1.9,1.5,.12,0,2.05,0);mesh(o,'box','#ffd23f',1.9,.18,.16,0,1.4,0)}
+  return o;
+}
+// गुस्सैल अंकल: पीछा करने वाले
+const u=human({w:1.18,belly:true,shirt:'#3f8f6b',pant:'#cfc6b4',skin:'#b97c55',hair:'#6d6660',brow:.45});
+const uncle=u.root,uLegs=u.hips,uArms=u.shoulders;
+for(const k of[-1,1])tube(u.head,'#222222',.05,.05,.012,k*.065,.02,-.2).rotation.x=Math.PI/2;
+for(let i=0;i<4;i++)ball(u.body,'#f7f1e3',.035,0,1.5-i*.13,i<2?-.2:-.34);
+mesh(u.elbows[1],'box','#8b3f24',.16,.36,.06,0,-.52,0);mesh(u.elbows[1],'box','#222222',.18,.05,.08,0,-.47,0);
+uncle.scale.setScalar(.92);
+let goatZ=2.6,goatX=0,shown=0;
+const drops=[];for(let i=0;i<160;i++){const m=mesh(scene,'box','#bcd4ff',.02,.5,.02,(Math.random()-.5)*16,Math.random()*9,4-Math.random()*30);m.castShadow=false;m.visible=false;drops.push(m)}
+function setCity(i){const c=CITY[i];scene.background.set(c.sky);scene.fog.color.set(c.sky);hemi.intensity=c.light;
+  roadMesh.material=M(c.road);ground.material=M(c.ground);
+  for(const h of shops)h.wall.material=M(c.shops[h.c]);
+  for(const d of drops)d.visible=i===2;
+  if(opt.fest){const night=(['#141036','#2a1240','#0d1530','#1c1030'][i]||'#141036');scene.background.set(night);scene.fog.color.set(night);hemi.intensity=.7}
+  sun.intensity=opt.fest?.45:.8;night.visible=opt.fest;shown=i}
+
+// झंडियाँ, दुकान के बोर्ड, लैम्प, बादल
+const flags=[];for(let i=0;i<6;i++){const o=group();mesh(o,'box','#3a2430',9.6,.03,.03,0,6.2,0);
+  for(let j=0;j<13;j++)mesh(o,'box',['#ffd23f','#ff5a4e','#17bebb','#ffffff'][j%4],.3,.38,.03,(j-6)*.72,5.98,0).rotation.z=Math.PI/4;
+  flags.push({o,i})}
+const names=[['शर्मा स्वीट्स','Sharma Sweets'],['गुप्ता स्टोर','Gupta Store'],['चाट भंडार','Chaat House'],['साड़ी घर','Saree Palace'],['लस्सी कॉर्नर','Lassi Corner']];
+function sign(text){const c=document.createElement('canvas');c.width=256;c.height=64;const k=c.getContext('2d');
+  k.fillStyle='#fff3d6';k.fillRect(0,0,256,64);k.fillStyle='#8a1f2d';k.font='bold 34px sans-serif';k.textAlign='center';k.textBaseline='middle';k.fillText(text,128,34);
+  return new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)})}
+const signs=names.map(n=>sign(T(...n))),plane=new THREE.PlaneGeometry(4,1);
+for(const h of shops){const side=h.o.position.x>0?1:-1,m=new THREE.Mesh(plane,signs[h.i%5]);m.position.set(-side*1.9,3.05,0);m.rotation.y=-side*Math.PI/2;h.o.add(m)}
+const lamps=[];for(let i=0;i<10;i++){const o=group(),k=i%2?1:-1;mesh(o,'cyl','#2f2a33',.14,3.4,.14,k*4.2,1.7,0);mesh(o,'ball','#ffe9a8',.45,.45,.45,k*4.2,3.5,0);lamps.push({o,i})}
+for(let i=0;i<7;i++){const o=group();for(let j=0;j<4;j++){const m=mesh(o,'ball','#fff1e6',4-Math.abs(j-1.5),1.5,2,j*1.5,(j%2)*.4,0);m.castShadow=m.receiveShadow=false}o.position.set((i-3)*11,13+(i%3)*2,-60-(i%2)*8)}
+const bits=[];for(let i=0;i<30;i++){const m=mesh(scene,'ball','#ffd23f',.14,.14,.14,0,-9,0);m.castShadow=false;bits.push({m,t:0,vx:0,vy:0})}
+let seenCups=0,seenHurt=0,seenState='menu',shake=0,bit=0;
+function burst(){for(let j=0;j<8;j++){const b=bits[bit++%30];b.t=.5;b.vx=(Math.random()-.5)*.14;b.vy=.06+Math.random()*.1;b.m.position.set(x*LW,1.4+y*1.6,0)}}
+function effects(){
+  if(cups>seenCups){burst();beep(880,.09);beep(1320,.12,.06)}
+  if((hurt>seenHurt+1)||(state==='over'&&seenState!=='over')){shake=.5;beep(110,.35,0,'sawtooth')}
+  seenCups=cups;seenHurt=hurt;seenState=state;
+  for(const b of bits){if(b.t>0){b.t-=1/60;b.m.position.x+=b.vx;b.m.position.y+=b.vy;b.vy-=.008}else b.m.position.y=-9}
+  for(const f of flags)f.o.position.z=8-(((f.i*15-dist)%90)+90)%90;
+  for(const l of lamps)l.o.position.z=8-(((l.i*9+4-dist)%90)+90)%90;
+  if(shake>0){shake-=1/60;cam.position.x+=(Math.random()-.5)*shake*.5;cam.position.y+=(Math.random()-.5)*shake*.4}
+}
+function paintSigns(){signs.forEach((m,i)=>{const n=sign(T(...names[i]));m.map.dispose();m.map=n.map;n.dispose()})}
+// नए साल की सजावट: तारे, आतिशबाज़ी, झालर और बैनर
+const night=group(),glows={},G=c=>glows[c]||(glows[c]=new THREE.MeshBasicMaterial({color:c,fog:false}));
+function dot(p,c,d,x,y,z){const m=new THREE.Mesh(geo.ball,G(c));m.scale.setScalar(d);m.position.set(x,y,z);p.add(m);return m}
+const HUES=['#ffd23f','#ff5a7a','#4fe3ff','#8dff6a','#d98cff','#ffffff'];
+for(let i=0;i<70;i++)dot(night,'#ffffff',.14+Math.random()*.12,(Math.random()-.5)*70,12+Math.random()*24,-70);
+const rockets=[0,1,2,3].map(i=>({t:-i*.6,parts:Array.from({length:26},()=>{const m=dot(night,'#ffd23f',.3,0,-9,0);return{m,v:new THREE.Vector3()}})}));
+for(const f of flags)for(let j=0;j<17;j++)dot(night,HUES[j%5],.16,0,0,0).userData={f,x:(j-8)*.55,y:5.7-Math.cos((j-8)/8*Math.PI/2)*.25};
+const bulbs=night.children.filter(m=>m.userData.f);
+const year=(d=>d.getMonth()===11?d.getFullYear()+1:d.getFullYear())(new Date());
+function banner(){const c=document.createElement('canvas');c.width=512;c.height=96;const k=c.getContext('2d');
+  k.fillStyle='#6b1430';k.fillRect(0,0,512,96);k.strokeStyle='#ffd23f';k.lineWidth=8;k.strokeRect(4,4,504,88);k.fillStyle='#ffe08a';k.font='bold 40px sans-serif';k.textAlign='center';k.textBaseline='middle';
+  k.fillText(T('नया साल मुबारक ','Happy New Year ')+year,256,50);return new THREE.CanvasTexture(c)}
+const bannerMesh=new THREE.Mesh(new THREE.PlaneGeometry(6.4,1.2),new THREE.MeshBasicMaterial({map:banner()}));night.add(bannerMesh);
+function celebrate(){
+  if(!opt.fest)return;
+  for(const r of rockets){r.t+=1/60;
+    if(r.t>1.6){r.t=0;const c=HUES[Math.random()*HUES.length|0],x=(Math.random()-.5)*14,y=12+Math.random()*7,z=-30-Math.random()*18;
+      for(const p of r.parts){p.m.material=G(c);p.m.position.set(x,y,z);p.v.set(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize().multiplyScalar(.08+Math.random()*.09)}
+      if(state==='play'||state==='intro')beep(160+Math.random()*80,.12,0,'triangle')}
+    for(const p of r.parts){const on=r.t>=0&&r.t<1.2;if(on){p.m.position.add(p.v);p.v.y-=.0025;p.m.scale.setScalar(.34*(1-r.t/1.2))}p.m.visible=on}}
+  const tick=Math.floor(performance.now()/300);
+  bulbs.forEach((b,i)=>{const{f,x,y}=b.userData;b.position.set(x,y,f.o.position.z);b.visible=(i+tick)%4!==0});
+  bannerMesh.position.set(0,6.9,flags[0].o.position.z)}
+// घाट: बाईं तरफ़ गंगा, सीढ़ियाँ, नावें, दीये और मंदिर
+const ghat=group();ghat.visible=false;
+for(let i=0;i<3;i++)mesh(ghat,'box',i%2?'#c9a87c':'#b08d62',.8,.5-i*.15,200,-4.1-i*.8,(.5-i*.15)/2-.15,-80);
+mesh(ghat,'box','#3f7f93',26,.06,200,-19.3,-.12,-80);
+const floats=[];for(let i=0;i<9;i++){const o=group(ghat),x=-8-(i%3)*2.2;
+  if(i%3===1){mesh(o,'box','#7a4a2a',1.4,.45,3,x,.15,0);mesh(o,'box','#e4572e',1.2,.1,1.2,x,1.2,0);mesh(o,'box','#3a2430',.08,.9,.08,x,.7,0)}
+  else for(let j=0;j<3;j++){mesh(o,'cup','#b5622f',.3,.14,.3,x+j*.5,0,j*1.3);dot(o,'#ffd23f',.18,x+j*.5,.2,j*1.3)}
+  floats.push({o,i})}
+for(let i=0;i<6;i++){const h=5+(i*3)%5,x=-24-(i%2)*4,z=-18-i*11;mesh(ghat,'box','#c97a45',3,h,3,x,h/2,z);
+  const c=new THREE.Mesh(new THREE.ConeGeometry(1.7,4,8),M('#e0a04f'));c.position.set(x,h+2,z);ghat.add(c);mesh(ghat,'box','#ff7a1f',1,.6,.05,x+.5,h+4.6,z)}
+// पाँच नए शहरों के नज़ारे (बाईं तरफ़)
+const marks=[0,1,2,3,4].map(()=>{const g=group();g.visible=false;return g});
+const slab=(g,c,w,x)=>mesh(g,'box',c,w,.06,200,x,-.12,-80);
+slab(marks[0],'#4f8796',26,-19);slab(marks[2],'#3f9fb0',12,-11);slab(marks[4],'#2fa6c4',24,-20);
+// बारीक इमारतें: गुंबद, मेहराब, छतरी, कलश
+const glowM={},E=(c,e=.18)=>glowM[c+e]||(glowM[c+e]=new THREE.MeshPhongMaterial({color:c,emissive:c,emissiveIntensity:e,shininess:70,specular:'#555555'}));
+function put(o,g,m,x,y,z){const q=new THREE.Mesh(g,m);q.position.set(x,y,z);q.castShadow=q.receiveShadow=true;o.add(q);return q}
+const bx=(o,m,w,h,d,x,y,z)=>{const q=put(o,geo.box,m,x,y,z);q.scale.set(w,h,d);return q};
+const cy=(o,m,rt,rb,h,x,y,z,n=16)=>put(o,new THREE.CylinderGeometry(rt,rb,h,n),m,x,y,z);
+function dome(o,m,r,x,y,z,n=24){put(o,new THREE.LatheGeometry([[.85,0],[1.08,.3],[1.12,.65],[.95,1.05],[.6,1.38],[.25,1.6],[.08,1.85],[0,2]].map(p=>new THREE.Vector2(p[0]*r,p[1]*r)),n),m,x,y,z);
+  const g=E('#e8b020',.4);cy(o,g,.04*r,.06*r,.7*r,x,y+2.3*r,z,6);ball(o,'#e8b020',.22*r,x,y+2.3*r,z)}
+function arch(o,c,w,h,x,y,z){const s=new THREE.Shape(),k=w/2;s.moveTo(-k,0);s.lineTo(-k,h*.62);s.quadraticCurveTo(-k,h*.86,0,h);s.quadraticCurveTo(k,h*.86,k,h*.62);s.lineTo(k,0);
+  put(o,new THREE.ShapeGeometry(s),E(c,.12),x,y,z).rotation.y=Math.PI/2}
+function chhatri(o,wall,cap,s,x,y,z){bx(o,wall,s*1.5,.12*s,s*1.5,x,y,z);for(const a of[-.5,.5])for(const b of[-.5,.5])bx(o,wall,.13*s,.8*s,.13*s,x+a*s,y+.45*s,z+b*s);bx(o,wall,s*1.35,.14*s,s*1.35,x,y+.9*s,z);dome(o,cap,.55*s,x,y+.95*s,z,12)}
+function beam(o,m,x,y1,z1,y2,z2,t){bx(o,m,t,t,Math.hypot(y2-y1,z2-z1),x,(y1+y2)/2,(z1+z2)/2).rotation.x=-Math.atan2(y2-y1,z2-z1)}
+for(let i=0;i<3;i++){const at=n=>{const o=group(marks[n]);o.userData.i=i;return o};
+  // हावड़ा ब्रिज
+  let o=at(0);const st=E('#aeb8c2'),red=E('#8c2f2a'),H=z=>3.2+6.5*Math.pow(Math.abs(z)<9?Math.abs(z)/9:(15-Math.abs(z))/6,2);
+  for(const x of[-9,-13]){bx(o,red,.5,.5,30,x,1.6,0);for(const z of[-9,9]){bx(o,st,.55,9.8,.6,x,4.9,z);bx(o,E('#8a8278'),1.6,1.2,2,x,.4,z)}
+    for(let z=-15;z<15;z+=3){beam(o,st,x,H(z),z,H(z+3),z+3,.28);beam(o,st,x,1.8,z,H(z),z,.14);beam(o,st,x,1.8,z,H(z+3),z+3,.12);beam(o,st,x,H(z),z,1.8,z+3,.12)}}
+  for(const z of[-9,9])for(const y of[6,9.6])bx(o,st,4,.25,.25,-11,y,z);
+  // ताज महल
+  o=at(1);const w=E('#f7f3ea',.22),dk='#5d5560',trim=E('#c9b79a');
+  bx(o,E('#3f9fc4'),1.4,.08,10,-5.5,0,0);bx(o,E('#c4735a'),7.6,.4,10.4,-11,.2,0);bx(o,w,7,.7,9.6,-11,.75,0);
+  cy(o,w,3.2,3.2,3.4,-11,2.8,0,8).rotation.y=Math.PI/8;
+  bx(o,w,.5,4.2,2.8,-8,3.2,0);bx(o,trim,.52,.12,2.8,-8,5.3,0);arch(o,dk,1.8,3.3,-7.73,1.1,0);arch(o,'#2e2830',.7,1.4,-7.72,1.1,0);
+  for(const z of[-1.85,1.85])for(const y of[1.3,2.9])arch(o,dk,.65,1.25,-7.99,y,z*.98);
+  for(const z of[-1.45,1.45,-2.35,2.35])cy(o,trim,.06,.06,4.6,-7.9,3.4,z,6);
+  cy(o,w,1.55,1.55,1.1,-11,5,0);dome(o,w,1.8,-11,5.5,0);
+  for(const x of[-12.7,-9.3])for(const z of[-1.8,1.8])chhatri(o,w,w,1,x,4.55,z);
+  for(const x of[-14.2,-7.8])for(const z of[-4.4,4.4]){cy(o,w,.24,.38,6.4,x,4.3,z);for(const y of[3.4,5.6,7.5])cy(o,trim,.5,.4,.16,x,y,z);chhatri(o,w,w,.55,x,7.6,z)}
+  // स्वर्ण मंदिर
+  o=at(2);const m=E('#f4efe2'),au=E('#f0b417',.4),au2=E('#c98a0c',.3);
+  bx(o,m,6,.5,6.4,-11.5,.25,0);bx(o,m,3.4,.3,1,-6.8,.2,0);for(let x=-8.2;x<-5;x+=.8)for(const z of[-.55,.55])cy(o,au,.05,.05,.8,x,.7,z,6);
+  bx(o,m,4.2,1.7,4.2,-11.5,1.35,0);bx(o,au,4,1.5,4,-11.5,2.95,0);bx(o,au2,4.4,.16,4.4,-11.5,2.2,0);bx(o,au2,4.4,.2,4.4,-11.5,3.75,0);
+  for(const z of[-1.35,0,1.35]){arch(o,'#6a4a2a',.75,1.25,-9.39,.55,z);arch(o,'#7a4e10',.6,1,-9.49,2.4,z)}
+  for(let k=-2;k<=2;k+=.5)dome(o,au,.17,-9.55,3.85,k,8);
+  for(const x of[-13.2,-9.8])for(const z of[-1.7,1.7])chhatri(o,au,au,.8,x,3.9,z);
+  bx(o,au,2.3,1,2.3,-11.5,4.35,0);for(const z of[-.6,0,.6])arch(o,'#7a4e10',.4,.75,-10.34,4,z);
+  dome(o,au,1.05,-11.5,4.85,0,16);
+  for(const[y,h]of[[-.07,1.6],[-.08,3]])bx(o,new THREE.MeshBasicMaterial({color:'#e0a520',transparent:true,opacity:.22}),h,.02,4,-7.9,y,0).castShadow=false;
+  // चारमीनार
+  o=at(3);const sd=E('#dcc093'),sd2=E('#b8955f');
+  bx(o,sd,4.4,4.6,4.4,-11,2.3,0);bx(o,sd2,4.9,.22,4.9,-11,4.7,0);bx(o,sd,4,1.3,4,-11,5.4,0);bx(o,sd2,4.4,.18,4.4,-11,6.1,0);
+  arch(o,'#4a3428',2.6,3.9,-8.78,0,0);for(const z of[-1.5,-.75,0,.75,1.5]){arch(o,'#5a4030',.45,.8,-8.97,4.95,z);dome(o,sd,.16,-9,6.2,z,8)}
+  cy(o,E('#fff8e8',.5),.3,.3,.06,-8.75,4.3,0).rotation.z=Math.PI/2;
+  for(const x of[-13.3,-8.7])for(const z of[-2.3,2.3]){cy(o,sd,.5,.6,8.6,x,4.3,z,12);for(const y of[4.7,6.6,8.6]){cy(o,sd2,.85,.55,.3,x,y,z,12);cy(o,sd,.8,.8,.25,x,y+.28,z,12)}cy(o,sd,.38,.4,.9,x,9.2,z,8);dome(o,sd,.55,x,9.6,z,12)}
+  // गोवा: सफ़ेद गिरजाघर, पाम, नाव
+  o=at(4);const wh=E('#f8f4ea'),br=E('#b9774a');
+  bx(o,wh,2.4,3.8,3,-12,1.9,-4);for(const z of[-6,-2]){bx(o,wh,1.3,5.2,1.1,-11.6,2.6,z);dome(o,br,.55,-11.6,5.2,z,8);arch(o,'#6a5a50',.45,.9,-10.93,3.8,z)}
+  const roof=cy(o,br,.01,1.7,1.3,-12,4.45,-4,4);roof.rotation.y=Math.PI/4;bx(o,br,.1,1,.1,-10.75,5.3,-4);bx(o,br,.1,.1,.55,-10.75,5.5,-4);arch(o,'#5a3a28',.9,1.7,-10.79,0,-4);
+  for(let k=0;k<3;k++){const x=-5.6-k%2*1.4,z=k*4;let px=x,py=0;for(let j=0;j<5;j++){cy(o,E(j%2?'#8a5a35':'#73482a',.1),.13,.17,1.05,px,py+.5,z,8).rotation.z=-j*.07;px+=j*.07;py+=1}
+    for(let j=0;j<8;j++){const a=j*Math.PI/4,dx=Math.cos(a),dz=-Math.sin(a);for(let q=0;q<2;q++){const l=bx(o,E('#2f8f4a',.15),1.1,.05,.5-q*.22,px+dx*(.55+q),py+.1-q*.35,z+dz*(.55+q));l.rotation.order='YZX';l.rotation.y=a;l.rotation.z=-.1-q*.6}}
+    for(const d of[-.18,.18])ball(o,'#6a4a20',.32,px+d,py-.1,z+d)}
+  const boat=cy(o,br,.5,.5,3,-15,.2,5,8);boat.rotation.x=Math.PI/2;boat.scale.set(1,1,.5);cy(o,br,.05,.05,2.4,-15,1.4,5,6);arch(o,'#f27a5e',1.4,2,-14.95,.7,5)}
+function cities(){panel(T('🗺️ शहर चुनो','🗺️ Choose a city'));
+  [['🧳 पूरी यात्रा (हर 400 मीटर नया शहर)','🧳 Full tour (new city every 400 m)'],...CITY.map(c=>c.name)].forEach((n,j)=>{const i=j-1,on=(opt.pick??-1)===i;
+    const b=add('button',T(...n)+(on?' ✓':''),()=>{opt.pick=i;save();if(state==='menu'){reset();hud()}else if(i>=0)city=i;setCity(city);cities()});
+    b.style.background=on?'#ffb020':'#fff3d6'})}
+$('bCity').onclick=cities;
+const live=new Map();
+function draw(){
+  for(const d of dashes)d.m.position.z=10-d.i*6+dist%6;
+  for(const s of shops){s.o.position.z=10-(((s.i*6-dist)%90)+90)%90;s.o.visible=!(city>=3&&s.o.position.x<0)}
+  ghat.visible=city===3;
+  marks.forEach((g,n)=>{g.visible=city===n+4;g.children.forEach((o,i)=>{if(o.userData.i!==undefined)o.position.z=8-(((o.userData.i*30-dist)%90)+90)%90})});for(const m of farLeft)m.visible=city<3;for(const f of floats)f.o.position.z=8-(((f.i*10-dist)%90)+90)%90;
+  const keep=new Set(items);
+  for(const[o,m]of live)if(!keep.has(o)){scene.remove(m);live.delete(o)}
+  for(const o of items){let m=live.get(o);if(!m){m=makeItem(o.type);m.scale.setScalar(.85);live.set(o,m)}
+    m.position.set(o.lane*LW,o.type==='band'?Math.abs(Math.sin(performance.now()/160+o.lane))*.18:0,-o.z);if(o.type==='cup'||o.type==='samosa'||o.type==='magnet'||o.type==='kite')m.rotation.y=o.type==='kite'?Math.sin(performance.now()/200)*.4:dist*.3}
+  const low=slide>0&&y<.3,run=state==='play'&&y===0?Math.sin(dist*1.5):0;
+  man.position.set(x*LW,y*1.6,0);man.rotation.x=low?1.15:0;man.position.y+=low?.35:0;
+  legs[0].rotation.x=run*.9;legs[1].rotation.x=-run*.9;arms[0].rotation.x=-run*.8;arms[1].rotation.x=run*.5;
+  body.position.y=Math.abs(run)*.06;
+  const air=y>0;
+  myKite.visible=fly>0;myKite.position.set(x*LW+Math.sin(performance.now()/300)*.3,y*1.6+2.3,-.4);if(fly>0){arms[0].rotation.x=arms[1].rotation.x=2.8;legs[0].rotation.x=.2;legs[1].rotation.x=-.2}
+  hero.knees.forEach((k,i)=>k.rotation.x=air?-1.3:low?-.3:-Math.max(0,(i?1:-1)*run)*1.5-.1);
+  hero.elbows[0].rotation.x=1.3;hero.elbows[1].rotation.x=.5;
+  cam.position.set(x*LW*.6,4.4,6.6);cam.lookAt(x*LW*.6,1.7,-7);
+  if(shown!==city)setCity(city);
+  // टक्कर के बाद या शुरुआत में बकरी पास दिखती है
+  const target=state==='over'?.9:(hurt>0||dist<60)?2.4:9;
+  goatZ+=(target-goatZ)*.08;goatX+=((x+(x>0?-.5:.5))*LW-goatX)*.12;
+  uncle.position.set(goatX,state==='play'?Math.abs(Math.sin(dist*1.3))*.12:0,goatZ);uncle.visible=goatZ<5.5;
+  const step=state==='play'?Math.sin(dist*1.4):0;
+  uLegs[0].rotation.x=step*.8;uLegs[1].rotation.x=-step*.8;uArms[0].rotation.x=-step*.7;uArms[1].rotation.x=2.6+step*.4;
+  u.knees.forEach((k,i)=>k.rotation.x=-Math.max(0,(i?1:-1)*step)*1.4-.1);u.elbows[0].rotation.x=1.3;u.elbows[1].rotation.x=.4;
+  if(city===2&&state==='play')for(const d of drops){d.position.y-=.45;if(d.position.y<0)d.position.y=9}
+  effects();celebrate();
+  man.rotation.y=uncle.rotation.y=0;
+  if(state==='intro'){const t=performance.now()/1000,mad=page>=3;
+    man.position.set(-.85,0,0);man.rotation.set(0,Math.PI-.35,0);
+    uncle.visible=page>=1;uncle.position.set(.9,mad?Math.abs(Math.sin(t*9))*.08:0,0);uncle.rotation.y=Math.PI+.35;
+    for(const c of[hero,u]){c.knees.forEach(k=>k.rotation.x=0);c.hips.forEach(h=>h.rotation.x=0)}
+    uArms[1].rotation.x=mad?2.6+Math.sin(t*12)*.35:.2;uArms[0].rotation.x=0;arms[0].rotation.x=0;arms[1].rotation.x=.25;
+    cam.position.set(Math.sin(t*.4)*.5,2.2,mad?4.3:5);cam.lookAt(0,.9,0)}
+  R.render(scene,cam);
+}
+function loop(t){const dt=Math.min(.033,(t-last)/1000||0);last=t;if(state==='play')update(dt);draw();requestAnimationFrame(loop)}
+applyLang();setCity(0);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
