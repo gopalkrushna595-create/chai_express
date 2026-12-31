@@ -23,7 +23,7 @@ button{margin-top:16px;font:700 20px system-ui,sans-serif;padding:12px 34px;bord
   <div><button data-a="l" aria-label="बाएँ">◀</button> <button data-a="r" aria-label="दाएँ">▶</button></div>
   <div><button data-a="d" aria-label="फिसलो">▼</button> <button data-a="u" aria-label="कूदो">▲</button></div>
 </div>
-<style>#pad button{pointer-events:auto;margin:0;width:62px;height:62px;padding:0;border-radius:50%;background:#fff3d6cc;touch-action:none;user-select:none;-webkit-user-select:none}
+<style>#pad{display:none!important}#pad button{pointer-events:auto;margin:0;width:62px;height:62px;padding:0;border-radius:50%;background:#fff3d6cc;touch-action:none;user-select:none;-webkit-user-select:none}
 #menu button,#panel button{margin-top:8px;min-width:190px;padding:9px 24px;font-size:18px;flex:none}#panel{position:fixed;inset:0;z-index:3;display:none;flex-direction:column;align-items:center;justify-content:safe center;overflow:auto;text-align:center;background:#1a0f1ef5;padding:20px;overflow:auto}</style>
 <div id="panel"><h1 id="ph" style="font-size:30px"></h1><div id="pb" style="display:flex;flex-direction:column;align-items:center"></div><button id="back">← वापस</button></div>
 <div id="story" style="display:none;position:fixed;left:12px;right:12px;bottom:60px;margin:auto;max-width:460px;background:#1a0f1ee6;border:2px solid #ffc34d;border-radius:18px;padding:16px;text-align:center">
@@ -53,7 +53,7 @@ h2{margin:0 0 12px;color:#ffc34d}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const cv=document.getElementById('c'),$=id=>document.getElementById(id);
-let best=0,state='menu',lane,x,y,vy,slide,dist,cups,speed,items,gap,last=0,hurt=0,samosa=0,magnet=0,nextBar=500,rows=0,free=0,barNote=0,won=0,dhol=0,cheer=0,goal=3,bonus=0,city=0,note=0,fly=0,glide=0,bandar=0,warn=0,warnText=['',''],nextEv=100,ev=0;
+let best=0,state='menu',lane,x,y,vy,slide,dist,cups,speed,items,gap,last=0,hurt=0,samosa=0,magnet=0,nextBar=500,rows=0,free=0,barNote=0,won=0,dhol=0,cheer=0,goal=3,bonus=0,city=0,note=0,fly=0,glide=0,bandar=0,warn=0,warnText=['',''],nextEv=100,ev=0,bike=0,served=0,stallOn=false;
 try{best=+localStorage.getItem('chaiBest')||0}catch(e){}
 const LEVELS={easy:{n:['आसान','Easy'],s:10,k:1/90,max:28,two:.5},normal:{n:['सामान्य','Normal'],s:12,k:1/60,max:40,two:.75},hard:{n:['कठिन','Hard'],s:18,k:1/40,max:46,two:.85}};
 const opt={fest:true,wallet:0,owned:['classic'],skin:'classic',lang:'hi',level:'normal',sound:true,pad:true,shadow:true};
@@ -61,7 +61,7 @@ try{Object.assign(opt,JSON.parse(localStorage.getItem('chaiOpt'))||{})}catch(e){
 if(!LEVELS[opt.level])opt.level='normal';
 const T=(hi,en)=>opt.lang==='en'?en:hi;
 function level(){return LEVELS[opt.level]}
-function reset(){lane=0;x=0;y=0;vy=0;slide=0;dist=0;cups=0;speed=level().s;items=[];gap=20;hurt=0;samosa=0;magnet=0;nextBar=500;rows=0;barNote=0;won=0;dhol=0;goal=3;bonus=0;city=opt.pick>=0?opt.pick:0;note=0;fly=0;glide=0;bandar=0;warn=0;nextEv=100;ev=0}
+function reset(){lane=0;x=0;y=0;vy=0;slide=0;dist=0;cups=0;speed=level().s;items=[];gap=20;hurt=0;samosa=0;magnet=0;nextBar=500;rows=0;barNote=0;won=0;dhol=0;goal=3;bonus=0;city=opt.pick>=0?opt.pick:0;note=0;fly=0;glide=0;bandar=0;warn=0;nextEv=100;ev=0;bike=0;served=0;stallOn=false}
 reset();
 function spawn(){
   const lanes=[-1,0,1].sort(()=>Math.random()-.5);
@@ -71,8 +71,7 @@ function spawn(){
   else{const types=['cart','low','high','cow','hole','car'];
     for(let i=0;i<n;i++)items.push({lane:lanes[i],z:70,type:types[Math.random()*types.length|0]})}
   const r=Math.random();
-  if(r<.06)items.push({lane:lanes[2],z:72,type:'magnet'});
-  else if(r<.4)items.push({lane:lanes[2],z:72,type:'samosa'});
+  if(r<.4)items.push({lane:lanes[2],z:72,type:'samosa'});
   else for(let i=0;i<4;i++)items.push({lane:lanes[2],z:70+i*2.2,type:'cup'});
 }
 // बारात: हर कतार में सिर्फ़ एक लेन खाली, और वो एक बार में एक ही लेन खिसकती है
@@ -97,11 +96,11 @@ function missions(){const p=today();panel(T('🎯 आज के मिशन','�
   add('p',T('नए मिशन हर दिन आधी रात के बाद शुरू होते हैं','Progress resets every day after midnight'))}
 // पतंग, बंदर और गली क्रिकेट: बारी-बारी से आते हैं
 function special(){
-  const k=['kite','monkey','ball','ballhi'][ev++%4],l=k.startsWith('ball')?lane:(Math.random()*3|0)-1;
-  items.push({lane:l,z:70,type:k,v:k==='kite'?0:.15});warn=2.5;
-  warnText={kite:['🪁 पतंग पकड़ो!','🪁 Catch the kite!'],monkey:['🐒 बंदर आ रहा है! लेन बदलो','🐒 Monkey! Change lane'],ball:['🏏 नीची गेंद! कूदो','🏏 Low ball! Jump'],ballhi:['🏏 ऊँची गेंद! फिसलो','🏏 High ball! Slide']}[k]}
+  const k=['cust','cycle','ball','monkey','cust','kite','ballhi'][ev++%7],l=k.startsWith('ball')?lane:(Math.random()*3|0)-1;
+  items.push({lane:l,z:70,type:k,v:k==='monkey'||k.startsWith('ball')?.15:0});warn=2.5;
+  warnText={cust:['☕ ग्राहक! उसकी लेन में जाओ','☕ Customer! Get in that lane'],cycle:['🚲 साइकिल पकड़ो!','🚲 Grab the cycle!'],kite:['🪁 पतंग पकड़ो!','🪁 Catch the kite!'],monkey:['🐒 बंदर आ रहा है! लेन बदलो','🐒 Monkey! Change lane'],ball:['🏏 नीची गेंद! कूदो','🏏 Low ball! Jump'],ballhi:['🏏 ऊँची गेंद! फिसलो','🏏 High ball! Slide']}[k]}
 function update(dt){
-  const L=level();speed=Math.min(L.max,L.s+dist*L.k);const move=speed*dt;dist+=move;track('d',move);toast=Math.max(0,toast-dt);
+  const L=level();speed=Math.min(L.max,L.s+dist*L.k);bike=Math.max(0,bike-dt);const move=speed*dt*(bike>0?1.4:1);dist+=move;track('d',move);toast=Math.max(0,toast-dt);
   hurt=Math.max(0,hurt-dt);magnet=Math.max(0,magnet-dt);cheer=Math.max(0,cheer-dt);note=Math.max(0,note-dt);
   fly=Math.max(0,fly-dt);glide=Math.max(0,glide-dt);bandar=Math.max(0,bandar-dt);warn=Math.max(0,warn-dt);
   const nc=opt.pick>=0?opt.pick:Math.floor(dist/400)%CITY.length;if(nc!==city){city=nc;note=2.5}
@@ -110,7 +109,7 @@ function update(dt){
   gap-=move;if(gap<=0){
     if(rows>0){baraat();gap=rows?Math.max(15,speed*.8):speed+14}
     else{if(fly>1.2){const l=(Math.random()*3|0)-1;for(let i=0;i<4;i++)items.push({lane:l,z:70+i*2.2,type:'cup'})}
-      else if(dist>=nextEv&&!glide){special();nextEv=dist+150}else spawn();gap=Math.max(13,speed*.5)+Math.random()*4}}
+      else if(dist>=nextEv&&!glide){special();nextEv=dist+100}else spawn();gap=Math.max(13,speed*.5)+Math.random()*4}}
   dhol-=dt;if(dhol<=0&&items.some(o=>(o.type==='band'||o.type==='horse')&&o.z<55)){dhol=.28;beep(95,.16);beep(190,.07,.14,'triangle')}
   for(const o of items)if(o.type==='end'&&o.z<=0){o.got=true;bonus+=200;won=2.5;track('b',1);beep(660,.15);beep(990,.25,.15)}
   x+=(lane-x)*Math.min(1,dt*14);
@@ -120,19 +119,22 @@ function update(dt){
   for(const o of items){
     const before=o.z;o.z-=move*(1+(o.v||0));
     if(o.type==='monkey'){if(o.to===undefined&&o.z<34){o.to=lane;beep(600,.08,0,'square');beep(800,.08,.1,'square')}if(o.to!==undefined)o.lane+=(o.to-o.lane)*Math.min(1,dt*7)}
-    const pick=o.type==='kite'||o.type==='cup'||o.type==='samosa'||o.type==='magnet';
-    if(magnet>0&&pick&&o.z<14)o.lane+=(x-o.lane)*Math.min(1,dt*10);
+    const pick=o.type==='cycle'||o.type==='cust'||o.type==='kite'||o.type==='cup'||o.type==='samosa'||o.type==='magnet';
+    if(magnet>0&&pick&&o.type!=='cust'&&o.z<14)o.lane+=(x-o.lane)*Math.min(1,dt*10);
     if(before>-(o.type==='car'||o.type==='auto'?2:.6)&&o.z<=.6&&Math.abs(o.lane-x)<.55&&!o.got){
       if(pick){o.got=true;
-        if(o.type==='cup'){cups++;track('k',1)}
+        if(o.type==='cup'){cups++;track('k',1);if(bike>0)bonus+=10}
+        else if(o.type==='cust'){served++;bonus+=50;warn=2;warnText=['☕ चाय पहुँचाई! +50 · कुल '+served,'☕ Chai delivered! +50 · total '+served];beep(880,.1);beep(1175,.2,.1)}
+        else if(o.type==='cycle'){bike=8;beep(1200,.08);beep(1200,.12,.12)}
         else if(o.type==='magnet')magnet=7;
-        else if(o.type==='kite'){fly=6;glide=7.4;slide=0;beep(520,.15);beep(780,.2,.12)}
+        else if(o.type==='kite'){fly=6;glide=7.4;bike=0;slide=0;beep(520,.15);beep(780,.2,.12)}
         else{bonus+=30;beep(990,.1);track('s',1);if(++samosa>=goal){bonus+=100;samosa=0;goal+=2;note=0;cheer=2}}}
       else if(glide>0){}
       else if(o.type==='monkey'){o.got=true;cups=Math.max(0,cups-5);bandar=2;beep(300,.2,0,'square')}
       else if(!(o.type==='ball'&&y>.45)&&!(o.type==='ballhi'&&slide>0&&y<.3)&&!(o.type==='low'&&y>.7)&&!(o.type==='high'&&slide>0&&y<.3)&&!(o.type==='hole'&&y>.25)){
-        if(hurt>0)return over();
-        o.got=true;hurt=12;
+        if(bike>0){bike=0;glide=1;o.got=true;beep(200,.25)}
+        else{if(hurt>0)return over();
+        o.got=true;hurt=12}
       }
     }
   }
@@ -141,22 +143,22 @@ function update(dt){
 }
 const score=()=>Math.floor(dist)+cups*10+bonus;
 function hud(){$('s').textContent=T('स्कोर ','Score ')+score();$('k').textContent='☕ '+cups+'  🥟 '+samosa+'/'+goal;$('b').textContent=T('बेस्ट ','Best ')+Math.max(best,score());
-  $('n').textContent=toast>0?T(...toastText):bandar>0?T('बंदर 5 कुल्हड़ ले गया! 🐒','Monkey stole 5 kulhads! 🐒'):warn>0?T(...warnText):fly>0?T('🪁 उड़ान ','🪁 Flying ')+Math.ceil(fly):barNote>0?T('बारात आ गई! खाली लेन पकड़ो 🎺','Wedding procession! Find the gap 🎺'):won>0?T('बारात पार! +200 🎉','Procession cleared! +200 🎉'):cheer>0?T('मिशन पूरा! +100 🎉','Mission done! +100 🎉'):magnet>0?T('🧲 चुंबक ','🧲 Magnet ')+Math.ceil(magnet):note>0?T(...CITY[city].name):hurt>10?T('अंकल पास आ गए! 🩴','Uncle is close! 🩴'):''}
+  $('n').textContent=toast>0?T(...toastText):bandar>0?T('बंदर 5 कुल्हड़ ले गया! 🐒','Monkey stole 5 kulhads! 🐒'):warn>0?T(...warnText):fly>0?T('🪁 उड़ान ','🪁 Flying ')+Math.ceil(fly):bike>0?T('🚲 साइकिल ','🚲 Cycle ')+Math.ceil(bike):barNote>0?T('बारात आ गई! खाली लेन पकड़ो 🎺','Wedding procession! Find the gap 🎺'):won>0?T('बारात पार! +200 🎉','Procession cleared! +200 🎉'):cheer>0?T('मिशन पूरा! +100 🎉','Mission done! +100 🎉'):magnet>0?T('🧲 चुंबक ','🧲 Magnet ')+Math.ceil(magnet):note>0?T(...CITY[city].name):hurt>10?T('अंकल पास आ गए! 🩴','Uncle is close! 🩴'):''}
 function menu(v){view=v;drawMenu();$('menu').style.display='flex';$('home').style.display=state==='menu'?'none':'';$('replay').style.display=state==='pause'?'none':'';ui()}
 function ui(){const p=state==='play';$('pz').style.display=p?'':'none';$('pad').style.display=p&&opt.pad?'flex':'none'}
 function save(){try{localStorage.setItem('chaiOpt',JSON.stringify(opt))}catch(e){}}
 function panel(title){$('ph').textContent=title;$('pb').innerHTML='';$('panel').style.display='flex'}
 function add(tag,text,click){const e=document.createElement(tag);e.textContent=text;if(click)e.onclick=click;$('pb').appendChild(e);return e}
 function controls(){panel(T('🎮 कंट्रोल','🎮 Controls'));
-  T(['लेन बदलो: ← → या A D या स्वाइप','कूदो: ↑ या W या Space या ऊपर स्वाइप','फिसलो: ↓ या S या नीचे स्वाइप','रोको: P, Esc या ⏸ बटन','स्क्रीन वाले ◀ ▶ ▼ ▲ बटन भी चलते हैं','समोसे का मिशन पूरा करो: +100 · चुंबक सब खींचता है','पहली टक्कर पर अंकल पास, दूसरी पर पकड़े गए','बारात आए तो खाली लेन से निकलो: +200','पतंग पकड़ो और 6 सेकंड उड़ो','बंदर 5 कुल्हड़ छीनता है: लेन बदलो','नीची गेंद कूदकर, ऊँची गेंद फिसलकर टालो'],
-    ['Change lane: ← →, A D or swipe','Jump: ↑, W, Space or swipe up','Slide: ↓, S or swipe down','Pause: P, Esc or the ⏸ button','The on-screen ◀ ▶ ▼ ▲ buttons work too','Finish the samosa mission: +100 · Magnet pulls everything','First crash brings Uncle close, the second one gets you caught','When the wedding procession comes, weave through the gap: +200','Grab a kite to fly for 6 seconds','The monkey steals 5 kulhads: change lane','Jump the low ball, slide under the high one']).forEach(t=>add('p',t))}
+  T(['लेन बदलो: ← → या A D या स्वाइप','कूदो: ↑ या W या Space या ऊपर स्वाइप','फिसलो: ↓ या S या नीचे स्वाइप','रोको: P, Esc या ⏸ बटन','समोसे का मिशन पूरा करो: +100','पहली टक्कर पर अंकल पास, दूसरी पर पकड़े गए','बारात आए तो खाली लेन से निकलो: +200','पतंग पकड़ो और 6 सेकंड उड़ो','बंदर 5 कुल्हड़ छीनता है: लेन बदलो','नीची गेंद कूदकर, ऊँची गेंद फिसलकर टालो','ग्राहक की लेन में जाकर चाय दो: +50','साइकिल तेज़ भागती है और एक टक्कर झेलती है'],
+    ['Change lane: ← →, A D or swipe','Jump: ↑, W, Space or swipe up','Slide: ↓, S or swipe down','Pause: P, Esc or the ⏸ button','Finish the samosa mission: +100','First crash brings Uncle close, the second one gets you caught','When the wedding procession comes, weave through the gap: +200','Grab a kite to fly for 6 seconds','The monkey steals 5 kulhads: change lane','Jump the low ball, slide under the high one','Run into a customer’s lane to deliver chai: +50','The cycle is faster and survives one crash']).forEach(t=>add('p',t))}
 function settings(){panel(T('⚙️ सेटिंग','⚙️ Settings'));
   const row=(label,fn)=>{const b=add('button','',()=>{fn();save();b.textContent=label()});b.textContent=label()};
   const on=v=>v?T('चालू','On'):T('बंद','Off');
   add('button',T('भाषा: हिंदी','Language: English'),()=>{toggleLang();settings()});
   row(()=>T('मुश्किल: ','Difficulty: ')+T(...level().n),()=>{const k=Object.keys(LEVELS);opt.level=k[(k.indexOf(opt.level)+1)%3]});
   row(()=>T('आवाज़: ','Sound: ')+on(opt.sound),()=>opt.sound=!opt.sound);
-  row(()=>T('स्क्रीन बटन: ','Screen buttons: ')+on(opt.pad),()=>opt.pad=!opt.pad);
+  
   row(()=>T('परछाइयाँ: ','Shadows: ')+on(opt.shadow),()=>{opt.shadow=!opt.shadow;sun.castShadow=opt.shadow});
   row(()=>T('नए साल का माहौल: ','New Year theme: ')+on(opt.fest),()=>{opt.fest=!opt.fest;setCity(city)});
   add('button',T('बेस्ट स्कोर मिटाओ','Reset best score'),function(){best=0;try{localStorage.removeItem('chaiBest')}catch(e){}hud();this.textContent=T('मिट गया ✓','Cleared ✓')})}
@@ -186,22 +188,21 @@ function sound(){try{ac=ac||new AudioContext();ac.resume()}catch(e){}}
 function start(){sound();$('drawer').style.display='none';
   if(state!=='pause')reset();state='play';$('menu').style.display='none';document.activeElement.blur();ui()}
 function pause(){if(state==='play'){state='pause';save();menu(()=>[T('रुका हुआ ⏸','Paused ⏸'),T('चाय ठंडी हो रही है...','The chai is getting cold...'),T('जारी रखो','Resume')])}}
-const STORY_HI=[
-  'शाम के 4 बजे। दिल्ली का पुराना बाज़ार। राजू की चाय पूरे मोहल्ले में मशहूर है। ☕',
-  'शर्मा अंकल रोज़ ठीक 4 बजे चाय पीते हैं। एक मिनट भी इधर-उधर नहीं!',
-  'पर आज राजू क्रिकेट मैच देखने में अटक गया... और घड़ी में बज गए 5! 🏏',
-  'अंकल: "राजूऊऊ! मेरी चाय कहाँ है?!" और उन्होंने चप्पल उतार ली। 🩴',
-  'भागो राजू! गिरे हुए कुल्हड़ बटोरो, रुकावटों से बचो, और अंकल के हाथ मत आना!'];
-const STORY_EN=['4 PM in an old Delhi bazaar. Raju\'s chai is famous across the whole neighbourhood. ☕',
-  'Sharma Uncle drinks his chai at exactly 4 every day. Not a minute early or late!',
-  'But today Raju got stuck watching a cricket match... and the clock struck 5! 🏏',
-  'Uncle: "Rajuuuu! Where is my chai?!" And off came his chappal. 🩴',
-  'Run, Raju! Grab the fallen kulhads, dodge the obstacles, and don\'t get caught!'];
-let page=0,seenStory=false;
-function intro(){reset();state='intro';page=0;seenStory=true;ui();$('menu').style.display='none';$('story').style.display='block';show()}
+const STORY_HI=['शाम के 4 बजे। राजू की चाय की दुकान। शर्मा अंकल रोज़ की तरह बेंच पर आ बैठे। ☕',
+  'पर राजू तो टीवी पर क्रिकेट मैच में खोया है... 🏏',
+  'घड़ी में बज गए 5! राजू हड़बड़ाकर चाय लेकर आया... ⏰',
+  'अंकल: "राजूऊऊ! एक घंटा लेट?!" और उन्होंने चप्पल उतार ली। 🩴',
+  'भागो राजू! अंकल के हाथ मत आना!'];
+const STORY_EN=['4 PM. Raju\'s tea stall. Sharma Uncle takes his usual seat on the bench. ☕',
+  'But Raju is glued to the cricket match on TV... 🏏',
+  'The clock strikes 5! Raju rushes over with the chai... ⏰',
+  'Uncle: "Rajuuuu! One hour late?!" And off came his chappal. 🩴',
+  'Run, Raju! Don\'t let Uncle catch you!'];
+let page=0,seenStory=false,runAt=0,pageAt=0;
+function intro(){reset();state='intro';page=0;runAt=0;pageAt=performance.now();seenStory=true;stallSign.material=sign(T('राजू टी स्टॉल','Raju Tea Stall'));ui();$('menu').style.display='none';$('story').style.display='block';show()}
 function show(){const S=T(STORY_HI,STORY_EN);$('line').textContent=S[page];$('next').textContent=page===S.length-1?T('भागो! 🏃','Run! 🏃'):T('आगे ▶','Next ▶')}
-function endStory(){$('story').style.display='none';state='menu';start()}
-$('next').onclick=()=>{beep(660,.08);if(++page>=STORY_HI.length)endStory();else show()};
+function endStory(){$('story').style.display='none';state='menu';start();stallOn=true;goatZ=2.4;goatX=1.1}
+$('next').onclick=()=>{beep(660,.08);if(++page>=STORY_HI.length){page=4;runAt=performance.now();$('story').style.display='none';setTimeout(()=>{if(state==='intro')endStory()},2200)}else{pageAt=performance.now();show()}};
 $('skip').onclick=endStory;
 $('replay').onclick=()=>{drawer(false);sound();intro()};
 $('go').onclick=()=>{sound();if(seenStory)start();else intro()};
@@ -358,8 +359,15 @@ function dancer(o,x,z,c,drum){mesh(o,'box','#f4f0e6',.18,.7,.2,x-.12,.35,z);mesh
 function diamond(p,c,d,x,y,z){const m=mesh(p,'box',c,d,d,.05,x,y,z);m.rotation.z=Math.PI/4;return m}
 function kiteShape(p,y){diamond(p,'#ff3d6e',.9,0,y,0);diamond(p,'#ffd23f',.45,0,y,.04);for(let i=1;i<5;i++)diamond(p,i%2?'#17bebb':'#ffffff',.14,Math.sin(i*2)*.12,y-.55-i*.22,0)}
 const myKite=group();kiteShape(myKite,0);mesh(myKite,'box','#ffffff',.02,1.3,.02,0,-.9,0);myKite.visible=false;
+function bikeShape(p){const g=group(p);for(const z of[-.6,.6]){const w=new THREE.Mesh(new THREE.TorusGeometry(.4,.06,8,20),M('#1c1c20'));w.position.set(0,.45,z);w.rotation.y=Math.PI/2;g.add(w)}
+  const red=(sy,sz,y,z,a)=>{mesh(g,'box','#d62f2f',.09,sy,sz,0,y,z).rotation.x=a};red(.08,1.2,.65,0,0);red(.08,.8,.82,.2,.5);red(.6,.08,.85,.3,0);red(.75,.08,.8,-.55,.2);
+  mesh(g,'box','#222222',.22,.09,.35,0,1.18,.3);mesh(g,'box','#c0c6cc',.75,.07,.07,0,1.2,-.48);mesh(g,'cyl','#c0c6cc',.3,.35,.3,0,.95,.75);return g}
+const myBike=bikeShape(scene);myBike.visible=false;
 function makeItem(type){
   const o=group();
+  if(type==='cycle'){bikeShape(o).rotation.y=Math.PI/2;return o}
+  if(type==='cust'){dancer(o,0,0,'#2f8f4a',false);mesh(o,'cup','#d9824b',.4,.45,.4,0,2.65,0);mesh(o,'cyl','#ffd23f',1.5,.04,1.5,0,.03,0);return o}
+
   if(type==='kite'){kiteShape(o,1.6);return o}
   if(type==='monkey'){const c='#8a5a35',f='#e0b08a';ball(o,c,.8,0,.6,0,1,1.1,.9);ball(o,c,.6,0,1.25,.1);ball(o,f,.4,0,1.2,.32,1,1,.6);
     for(const k of[-1,1]){ball(o,f,.22,k*.33,1.4,.1);ball(o,'#111111',.08,k*.09,1.28,.47);mesh(o,'box',c,.14,.6,.14,k*.45,.75,.15).rotation.z=k*.7;mesh(o,'box',c,.17,.35,.2,k*.22,.17,0)}
@@ -520,6 +528,27 @@ function cities(){panel(T('🗺️ शहर चुनो','🗺️ Choose a cit
     const b=add('button',T(...n)+(on?' ✓':''),()=>{opt.pick=i;save();if(state==='menu'){reset();hud()}else if(i>=0)city=i;setCity(city);cities()});
     b.style.background=on?'#ffb020':'#fff3d6'})}
 $('bCity').onclick=cities;
+// राजू की चाय की दुकान: सड़क के बाईं तरफ़, सामने और सड़क की ओर से खुली
+const SX=-6.2,stall=group();stall.visible=false;stall.position.x=SX;
+const part=(c,w,h,d,x,y,z)=>mesh(stall,'box',c,w,h,d,x,y,z);
+part('#b98a5e',5,.08,4.5,0,0,0);for(let i=-2;i<=2;i++)part('#a87950',.04,.02,4.5,i,.05,0);
+part('#2f7d74',5,3.2,.15,0,1.6,-2.25);part('#276b63',.15,3.2,4.5,-2.5,1.6,0);
+for(const z of[-2.2,2.2])part('#6b4a2f',.16,3.2,.16,2.45,1.6,z);part('#6b4a2f',.16,.16,4.5,2.45,3.2,0);
+for(let i=0;i<12;i++)part(i%2?'#d62f2f':'#fff3d6',.43,.1,.8,(i-5.5)*.42,3.2,-1.9).rotation.x=.35;
+const stallSign=new THREE.Mesh(new THREE.PlaneGeometry(3.4,.85),new THREE.MeshBasicMaterial());stallSign.position.set(0,3.8,-2.15);stall.add(stallSign);
+part('#8a5a2b',.9,.95,1.7,-1.9,.48,-.5);part('#e0c49a',1,.1,1.8,-1.9,1,-.5);
+mesh(stall,'cyl','#333333',.5,.12,.5,-1.85,1.1,-.1);mesh(stall,'ball','#c0c6cc',.45,.4,.45,-1.85,1.35,-.1);part('#c0c6cc',.08,.08,.35,-1.65,1.4,-.1).rotation.y=1.2;
+for(let i=0;i<4;i++)mesh(stall,'cup','#d9824b',.16,.2,.16,-1.7,1.15,-1.2+i*.2);
+part('#6b4a2f',1.6,.08,.35,.2,1.7,-2.05);for(let i=0;i<5;i++){mesh(stall,'cyl',i%2?'#ffd23f':'#e4572e',.22,.34,.22,-.4+i*.3,1.91,-2.05)}
+part('#7a4a2a',1.1,.1,.6,1.05,.44,-.15);for(const x of[.6,1.5])part('#5a3a22',.1,.42,.5,x,.21,-.15);
+mesh(stall,'cyl','#7a4a2a',.8,.08,.8,-.9,.6,1.3);mesh(stall,'cyl','#5a3a22',.1,.6,.1,-.9,.3,1.3);mesh(stall,'cup','#d9824b',.16,.2,.16,-.9,.74,1.3);
+part('#222222',1,.7,.1,-1.5,2.2,-2.12);part('#3f9f4a',.85,.55,.03,-1.5,2.2,-2.05);
+const tvBall=mesh(stall,'ball','#ffffff',.09,.09,.09,-1.5,2.2,-2);
+mesh(stall,'cyl','#fff8e8',.8,.08,.8,1.6,2.4,-2.13).rotation.x=Math.PI/2;
+const hand=(len,w)=>{const g=group(stall);g.position.set(1.6,2.4,-2.07);mesh(g,'box','#222222',w,len,.02,0,len/2,0);return g};
+const hourHand=hand(.22,.06);hand(.32,.035);
+// रास्ते के बिंदुओं पर चलना
+function walk(o,pts,k){const n=pts.length-1,i=Math.min(n-1,k*n|0),f=k*n-i,[ax,az]=pts[i],[bx2,bz]=pts[i+1];o.position.set(ax+(bx2-ax)*f,o.position.y,az+(bz-az)*f);return Math.atan2(-(bx2-ax),-(bz-az))}
 const live=new Map();
 function draw(){
   for(const d of dashes)d.m.position.z=10-d.i*6+dist%6;
@@ -529,7 +558,8 @@ function draw(){
   const keep=new Set(items);
   for(const[o,m]of live)if(!keep.has(o)){scene.remove(m);live.delete(o)}
   for(const o of items){let m=live.get(o);if(!m){m=makeItem(o.type);m.scale.setScalar(.85);live.set(o,m)}
-    m.position.set(o.lane*LW,o.type==='band'?Math.abs(Math.sin(performance.now()/160+o.lane))*.18:0,-o.z);if(o.type==='cup'||o.type==='samosa'||o.type==='magnet'||o.type==='kite')m.rotation.y=o.type==='kite'?Math.sin(performance.now()/200)*.4:dist*.3}
+    m.position.set(o.lane*LW,o.type==='band'?Math.abs(Math.sin(performance.now()/160+o.lane))*.18:0,-o.z);if(o.type==='cycle')m.rotation.y=dist*.3;
+    if(o.type==='cup'||o.type==='samosa'||o.type==='magnet'||o.type==='kite')m.rotation.y=o.type==='kite'?Math.sin(performance.now()/200)*.4:dist*.3}
   const low=slide>0&&y<.3,run=state==='play'&&y===0?Math.sin(dist*1.5):0;
   man.position.set(x*LW,y*1.6,0);man.rotation.x=low?1.15:0;man.position.y+=low?.35:0;
   legs[0].rotation.x=run*.9;legs[1].rotation.x=-run*.9;arms[0].rotation.x=-run*.8;arms[1].rotation.x=run*.5;
@@ -550,12 +580,32 @@ function draw(){
   if(city===2&&state==='play')for(const d of drops){d.position.y-=.45;if(d.position.y<0)d.position.y=9}
   effects();celebrate();
   man.rotation.y=uncle.rotation.y=0;
-  if(state==='intro'){const t=performance.now()/1000,mad=page>=3;
-    man.position.set(-.85,0,0);man.rotation.set(0,Math.PI-.35,0);
-    uncle.visible=page>=1;uncle.position.set(.9,mad?Math.abs(Math.sin(t*9))*.08:0,0);uncle.rotation.y=Math.PI+.35;
-    for(const c of[hero,u]){c.knees.forEach(k=>k.rotation.x=0);c.hips.forEach(h=>h.rotation.x=0)}
-    uArms[1].rotation.x=mad?2.6+Math.sin(t*12)*.35:.2;uArms[0].rotation.x=0;arms[0].rotation.x=0;arms[1].rotation.x=.25;
-    cam.position.set(Math.sin(t*.4)*.5,2.2,mad?4.3:5);cam.lookAt(0,.9,0)}
+  myBike.visible=bike>0;myBike.position.set(x*LW,y*1.6,0);
+  if(bike>0){man.position.y+=.25;const q=Math.sin(dist*2);legs[0].rotation.x=1+q*.4;legs[1].rotation.x=1-q*.4;hero.knees.forEach((k,i)=>k.rotation.x=-1.2-(i?-q:q)*.4);arms[0].rotation.x=arms[1].rotation.x=1}
+  const inn=state==='intro';
+  stall.visible=inn||(stallOn&&dist<16);stall.position.z=inn?0:dist;
+  for(const q of shops)if(stall.visible&&q.o.position.x<0&&q.o.position.z>stall.position.z-9)q.o.visible=false;
+  for(const l of lamps)l.o.visible=!(stall.visible&&l.i%2===0&&l.o.position.z>stall.position.z-6);
+  if(!inn)for(const f of flags)f.o.visible=true;
+  if(inn){const now=performance.now(),t=now/1000,q=Math.min(1,(now-pageAt)/900),k=runAt?Math.min(1,(now-runAt)/2200):0,mad=page>=3,sit=page<3;
+    for(const f of flags)f.o.visible=k>.7;for(const b of bulbs)b.visible=b.visible&&k>.7;ghat.visible=false;for(const g of marks)g.visible=false;
+    hourHand.rotation.z=page<2?-2.094:-2.618;tvBall.position.x=-1.5+Math.sin(t*4)*.33;tvBall.position.y=2.2+Math.abs(Math.sin(t*7))*.15;
+    man.position.set(SX-.9,0,-.4);man.rotation.set(0,Math.PI-.35,0);
+    if(page===1){man.position.set(SX-1,0,-.6);man.rotation.y=.3}
+    if(page===2){man.position.set(SX-1.3+q*.9,Math.abs(Math.sin(q*12))*.08,.1);man.rotation.y=-2.1}
+    if(page>=3){man.position.set(SX-.7,0,.3);man.rotation.y=page===3?-2.1:-1.6}
+    uncle.visible=true;uncle.position.set(SX+.95,sit?-.42:mad&&!runAt?Math.abs(Math.sin(t*9))*.08:0,sit?-.1:.3);uncle.rotation.y=sit?Math.PI+.35:2.3;
+    for(const c of[hero,u]){c.knees.forEach(n=>n.rotation.x=0);c.hips.forEach(h=>h.rotation.x=0)}
+    if(sit){u.hips.forEach(h=>h.rotation.x=1.5);u.knees.forEach(n=>n.rotation.x=-1.5)}
+    uArms[1].rotation.x=mad?2.6+Math.sin(t*12)*.35:page===2?.9:.2;uArms[0].rotation.x=0;
+    arms[0].rotation.x=page===0?.6+Math.sin(t*5)*.2:0;arms[1].rotation.x=page===2?1:.25;
+    const e=k*k*(3-2*k),mix=(a,b)=>a+(b-a)*e;
+    cam.position.set(mix(SX,0),mix(6.5,4.4),mix(6.6,6.6));cam.lookAt(mix(SX,0),mix(.8,1.7),mix(-.3,-7));
+    if(runAt){const w=Math.sin(t*16),uk=Math.max(0,k-.18)/.82;
+      man.position.y=Math.abs(w)*.08;man.rotation.y=walk(man,[[SX-.7,.3],[SX+.4,1.2],[-3.4,1],[-1.6,.5],[0,0]],k);
+      uncle.position.y=0;uncle.rotation.y=walk(uncle,[[SX+.95,.3],[SX+1.8,1.3],[-3,1.5],[-.5,2],[1.1,2.4]],uk);
+      if(k>.95)man.rotation.y=0;if(uk>.95)uncle.rotation.y=0;
+      legs[0].rotation.x=w;legs[1].rotation.x=-w;arms[0].rotation.x=-w;arms[1].rotation.x=w;uLegs[0].rotation.x=-w*.8;uLegs[1].rotation.x=w*.8}}
   R.render(scene,cam);
 }
 function loop(t){const dt=Math.min(.033,(t-last)/1000||0);last=t;if(state==='play')update(dt);draw();requestAnimationFrame(loop)}
